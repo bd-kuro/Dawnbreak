@@ -1,12 +1,12 @@
 # Status and plan
 
-Checked on 26 December 2026, on `main` at `91f7ca0`. **All work is paused.** Will asked for this on 26 December 2026. Do not merge, deploy, publish or release until Will says so.
+Checked on 26 December 2026. The app, server and website code on `main` is the same as at `91f7ca0`. **All work is paused.** Will asked for this on 26 December 2026. Do not merge, deploy, publish or release until Will says so.
 
 Changes that Will did not ask for are in [NOT_REQUESTED.md](NOT_REQUESTED.md).
 
 ## What is live now
 
-This comes from the repo, the GitHub release and the publish logs. The live server and website were not opened for this check.
+This comes from the repo, the GitHub release and the publish logs. The live server (`/health`) and the website were **not checked** directly.
 
 | Part | Version now | Where | How it changes |
 | --- | --- | --- | --- |
@@ -25,11 +25,12 @@ Do not mix them up.
 | | 2.0.3 | 2.0.2.4 |
 | --- | --- | --- |
 | Who has it | Players | Will's own PC |
-| Code on GitHub | Yes, on `main` | **Not yet.** Will said yes on 26 December. It will go on its own branch, `installed-2.0.2.4` |
+| Code on GitHub | Yes, on `main` | Yes, on its own branch, [`installed-2.0.2.4`](https://github.com/bd-kuro/KuroAIRanked/tree/installed-2.0.2.4) |
 | Only in this one | Newer bots, the license screen, fixes for lost results | Painted rank crests in the app, ranked rewards, player cards, "My games", coaching, bot friends |
 
 - 2.0.2.4 is a separate app. It is not a newer 2.0.3.
-- Do not merge its code into `main` as one block. It would undo fixes that are in 2.0.3. Move one feature at a time.
+- The branch holds the app code as it is on Will's PC. It does not hold the maps, private settings or the bundled Python. Nobody has run the app from the branch yet.
+- Do not merge the branch into `main` as one block. It would undo the bot, license and lost-result fixes in 2.0.3. Move one feature at a time.
 - Do not press Update on Will's PC. 2.0.3 would replace the features that only 2.0.2.4 has. A backup is on that PC.
 - One bot picture (Lucifer) stays out of GitHub, because nobody knows who made it.
 
