@@ -16,7 +16,7 @@ Check it is alive: open `<your address>/health`. `behind_minutes` should stay at
 
 ## Ko-fi monthly subscription
 
-The shared ladder and the desktop app require an active monthly license. Public read-only routes (`/health`, `/ladder`, `/roster`, `/world`, `/profile`, `/scene`, `/clans`) stay open. Player routes (`/register`, `/ping`, `/queue`, `/result`, and the rest of the signed-in API) need a valid license key, device fingerprint and session.
+The shared ladder requires an active monthly license. The private ladder in the desktop app is free and does not. Public read-only routes (`/health`, `/ladder`, `/roster`, `/world`, `/profile`, `/scene`, `/clans`) stay open. Player routes (`/register`, `/ping`, `/queue`, `/result`, and the rest of the signed-in API) need a valid license key, device fingerprint and session.
 
 Ko-fi cannot tell us when a membership ends, so each subscription payment sets `paid_until` to now + 32 days (31-day month + 1-day grace). Access stops automatically after that. One license is bound to one device: activating on a second PC takes the slot and the first session stops working.
 

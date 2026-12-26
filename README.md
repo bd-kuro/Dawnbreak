@@ -4,6 +4,8 @@ KuroAIRanked is a local StarCraft II ranked ladder. You play real games in your 
 
 The product name in the window is **Kuro's AI Ranked System**. The Python package is still `kuroladder`.
 
+**Start with [STATUS.md](STATUS.md)**: what is live, what is not, and the plan. [NOT_REQUESTED.md](NOT_REQUESTED.md) lists the changes that Will did not ask for.
+
 This repository is the application source. A Windows install also needs StarCraft II, the bundled Python runtime, and the map pool. Those runtime pieces are not stored here.
 
 ## Architecture
@@ -68,7 +70,7 @@ Useful environment variables:
 
 ## Tests
 
-These commands were run from the repository root on this checkout.
+These commands were run from the repository root on 26 December 2026, on `main` at `91f7ca0`.
 
 Bot unit tests (no StarCraft II process):
 
@@ -76,7 +78,7 @@ Bot unit tests (no StarCraft II process):
 PYTHONPATH=app/bot python3 -m pytest -q app/bot/tests
 ```
 
-Result: **473 passed**.
+Result: **516 passed**.
 
 Ladder, pack-loader, and client unit tests:
 
@@ -84,7 +86,7 @@ Ladder, pack-loader, and client unit tests:
 PYTHONPATH=app python3 -m pytest -q app/kuroladder/tests
 ```
 
-Result: **46 passed**. That count includes `app/kuroladder/tests/test_packs.py`.
+Result: **61 passed**. That count includes `app/kuroladder/tests/test_packs.py`.
 
 Offline property and rules tests:
 
@@ -100,7 +102,7 @@ Qt window tests:
 QT_QPA_PLATFORM=offscreen PYTHONPATH=app python3 -m pytest -q app/kuroladder/qt/tests
 ```
 
-Result: **54 passed**.
+Result: **57 passed**.
 
 License client checks:
 
@@ -135,7 +137,7 @@ Website (needs Playwright and its Chromium):
 python3 qa/t_site.py
 ```
 
-Prints `site: all checks passed`. It checks the league numbers on the page against `core.py` and `kurobot.py`, every link and file, and the menu and rank picker at five screen widths.
+Prints `site: all checks passed`. It checks the league numbers on the page against `core.py` and `kurobot.py`, every link and file, and the menu and rank picker at seven screen widths.
 
 There is no separate benchmark binary in this repository. Bot strength work lives in `app/bot/tests/` and `app/bot/tools/`.
 
