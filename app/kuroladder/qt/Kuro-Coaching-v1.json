@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "scope": "Practice only. No rating changes or automatic sharing. These are original Kuro drills, not quoted creator benchmarks or live patch build orders.",
+  "sources_checked": "Creator titles, descriptions and available chapters. Tournament examples use parsed events, not footage. YouTube links are related lessons, not evidence for the counts.",
+  "workflow": [
+    "Compare only the same player, patch, mode, role or race, opening, map and matchup. Keep Linux 4.10 bot data separate from live human replays.",
+    "Find the earliest repeated, controllable miss in two of three comparable baseline replays. Mark the timestamp, what the player could see, the action and the consequence.",
+    "Pick one matching drill. Record the baseline and one guardrail. Review the related video section; do not adopt historical build timings blindly.",
+    "Run three comparable reps. Improve on the baseline median in at least two without worsening the guardrail. For a success rate, compare three eligible chances to the previous three instead. At a perfect baseline, maintain it under pressure.",
+    "Repeat in a full match with a changed opponent. Confirm the behavior transferred before adding another goal. A single win is not proof."
+  ],
+  "record": {
+    "local_player_alias": null,
+    "game_build": null,
+    "mode": null,
+    "role_or_race": null,
+    "map_matchup_opener": null,
+    "drill_id": null,
+    "local_replay_reference": null,
+    "timestamp_seconds": null,
+    "visible_cue": null,
+    "action_and_consequence": null,
+    "next_cue": null,
+    "baseline_median": null,
+    "result": null,
+    "guardrail_value": null,
+    "evidence": "unknown",
+    "review_note": null
+  },
+  "measurement": "Mark evidence as manual, event, or sampled. Missing evidence is null, never zero. Ten-second samples cannot establish exact supply-block duration, inject timing or player intent. Verify those in the replay. Keep practice cards per player; only share a selected card with consent.",
+  "drills": [
+    {
+      "id": "sc2-terran-cycle",
+      "role": "SC2 • Terran",
+      "trigger": "SCV production stalls while the camera is elsewhere.",
+      "rep": "Repeat the same five-minute opener. After every scout or army command, check workers, supply and production. Review the first gap with a ready, idle Command Center and resources for an SCV.",
+      "metric": "Reduce avoidable worker-production idle seconds through 5:00, excluding upgrades and intentional cuts.",
+      "guardrail": "No fewer workers at 5:00 with comparable pressure. Note natural construction start.",
+      "source": "PiG • Terran macro cycle at 1:55:21",
+      "url": "https://www.youtube.com/watch?v=sXTmJ8W5hXc&t=6921s"
+    },
+    {
+      "id": "sc2-zerg-inject",
+      "role": "SC2 • Zerg",
+      "trigger": "Larva production stalls while attention moves to a fight.",
+      "rep": "Repeat the same five-minute opener. After scouting, cycle through injection bases and spend larva according to your plan. Review gaps only where a queen could inject, the base had no pending inject, and energy was not reserved for defense.",
+      "metric": "Reduce eligible missed-inject seconds on the main through 5:00.",
+      "guardrail": "No increase in time blocked by supply. Note drones at 5:00 and the natural start.",
+      "source": "PiG • queen injection methods at 1:26:32",
+      "url": "https://www.youtube.com/watch?v=A9m2VsBPPvQ&t=5192s"
+    },
+    {
+      "id": "sc2-protoss-response",
+      "role": "SC2 • Protoss",
+      "trigger": "A scout sees early pressure but the response comes late.",
+      "rep": "Have a practice partner repeat one early threat. Agree on the first visible cue and a viable defensive command before the drill. Pause the replay at the cue from player vision, then time the first matching command. Add a normal opener as a control.",
+      "metric": "Reduce seconds from the visible cue to the agreed response. If the cue was never observed, switch to scouting practice, not a zero-second score.",
+      "guardrail": "No increase in probes lost by 5:00. Check false alarms against the normal opener.",
+      "source": "PiG • Protoss response to early aggression at 50:54",
+      "url": "https://www.youtube.com/watch?v=XM_WfzoDGiw&t=3054s"
+    },
+    {
+      "id": "sc2-scout",
+      "role": "SC2 • any race",
+      "trigger": "The decisive enemy tech or expansion goes unseen.",
+      "rep": "Use a partner who alternates between two openings. Pick an information target before sending the scout. Say what you saw and what you will do before revealing the opponent's vision.",
+      "metric": "Increase correct identifications before your pre-agreed decision point. Score an unobserved clue as unknown, not a guessed success.",
+      "guardrail": "No increase in supply-blocked time through 5:00. Do not compare timings across builds.",
+      "source": "PiG • scouting basics from a Terran example at 2:32:00",
+      "url": "https://www.youtube.com/watch?v=sXTmJ8W5hXc&t=9120s"
+    },
+    {
+      "id": "sc2-terran-overlap",
+      "role": "SC2 • Terran vs Zerg",
+      "trigger": "You start a second expansion and forget the SCVs. In all four EWC TvZ replays, a worker finished after the third Command Center started but before the second finished. It may already have been queued.",
+      "rep": "Use a familiar three-CC opening. When CC3 starts, select your original base. Check the queue and supply. If it is idle and an SCV is affordable and planned, train it. If busy, check again when the queue clears.",
+      "metric": "Lower avoidable idle seconds at the original base in the 30 seconds after CC3 starts. Count only time with minerals, supply and a planned SCV. Verify manually; exclude upgrades and deliberate cuts.",
+      "guardrail": "Do not delay the first planned defensive unit. Compare similar pressure only. The observed 10.6 to 12.0 seconds of overlapping construction is not a timing target.",
+      "source": "Parsed EWC 2024 • 83988, 84082, 84083, 84094 • no footage review. Related: PiG, macro cycle.",
+      "url": "https://www.youtube.com/watch?v=sXTmJ8W5hXc&t=6921s"
+    }
+  ]
+}

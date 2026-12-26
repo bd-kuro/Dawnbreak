@@ -32,7 +32,7 @@ def load_fonts():
         return
     _loaded = True
     fams = set()
-    d = os.path.join(HERE, "fonts")
+    d = os.path.join(HERE, "fonts-v1")
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         if f.endswith(".ttf"):
             i = QFontDatabase.addApplicationFont(os.path.join(d, f))

@@ -15,6 +15,7 @@ import random
 import re
 import time
 
+from .bot_pfps import bot_avatar_url
 from .core import PLACEMENTS, league_label
 
 TOP_N, MIN_ROSTER, MAX_MEMBERS, MAX_CLANS = 5, 3, 30, 140
@@ -272,7 +273,8 @@ class SharedClans:
             members.append(dict(id=0 if mine else m["who"], name=m["name"], race=m.get("race"), region=m.get("region"), role=m["role"],
                                 joined=m.get("joined"), ranked=bool(m.get("ranked")), mmr=m.get("mmr"), wins=m.get("wins", 0),
                                 losses=m.get("losses", 0), streak=m.get("streak", 0), counts=bool(m.get("counts")), human=bool(m.get("human")),
-                                me=mine, online=m.get("online"), league=_league(m.get("mmr"), m.get("ranked"))))
+                                me=mine, online=m.get("online"), league=_league(m.get("mmr"), m.get("ranked")),
+                                avatar_url=(None if m.get("human") else bot_avatar_url(m.get("who"), m.get("name"), human=False))))
         events = [dict(ts=e["ts"], kind=e["kind"], name=e.get("name") or "", id=0 if me is not None and e.get("who") == me else e.get("who"))
                   for e in d.get("events") or []]
         mine = self._mine()

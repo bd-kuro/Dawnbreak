@@ -58,6 +58,7 @@ class ChanButton(QPushButton):
         row.addWidget(self.lab, 1)
         if n:
             t = W.count_tag(n)
+            t.setObjectName("unread")
             t.setAttribute(Qt.WA_TransparentForMouseEvents, True)
             row.addWidget(t)
         if on_click:
@@ -271,6 +272,32 @@ class ChatPage(Page):
     def _seen(self, v):
         if isinstance(v, dict) and "unread" in v:
             self.win.set_social(self.G["key"], v)
+            self._sync_badges(v)
+
+    def _sync_badges(self, v):
+        """Redraw the red unread pills on the channel buttons from the engine's answer (the open thread is read now)."""
+        counts = {t.get("channel"): t.get("unread") or 0 for t in (v.get("threads") or [])}
+        for k, bt in (getattr(self, "chan_buttons", None) or {}).items():
+            try:
+                lay = bt.layout()
+            except RuntimeError:            # the page was redrawn or closed meanwhile
+                return
+            if lay is None:
+                continue
+            tag = next((lay.itemAt(i).widget() for i in range(lay.count())
+                        if lay.itemAt(i).widget() is not None and lay.itemAt(i).widget().objectName() == "unread"), None)
+            n = counts.get(k, 0)
+            if tag is not None and not n:
+                lay.removeWidget(tag)
+                tag.hide()
+                tag.deleteLater()
+            elif tag is not None:
+                tag.setText(str(n))
+            elif n:
+                t = W.count_tag(n)
+                t.setObjectName("unread")
+                t.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+                lay.addWidget(t)
 
     def more(self, after_send=False):
         if self.win.route.split("/")[0] != self.G["chat"]:
@@ -357,6 +384,7 @@ class BotFriendsPage(Page):
         r.setContentsMargins(0, 0, 0, 0)
         r.setSpacing(7)
         r.addWidget(state_dot(state))
+        r.addWidget(W.Face(f, 24))
         r.addWidget(self.who(f))
         return w
 

@@ -22,9 +22,6 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-APP = os.path.dirname(HERE)
-if APP not in sys.path:
-    sys.path.insert(0, APP)
 
 CFG = {}
 STATUS = {"phase": "starting", "message": "", "game_time": 0, "updated": 0}
@@ -706,8 +703,6 @@ class Collector:
 # --------------------------------------------------------------------------- game
 BOT_FROZEN = "bot frozen"
 FREEZE_AFTER = 40.0     # seconds of real time with the game running and the bot's client not answering
-UNFINISHED = "did not finish"
-END_WAIT = 20.0         # once one side is done, how long the other gets to see the end of the game too
 
 
 async def play_human(client, player_id, collector, realtime, bot_ai=None):
@@ -759,9 +754,8 @@ async def run_match():
     from sc2.portconfig import Portconfig
     from sc2.sc2process import SC2Process, KillSwitch
 
-    from kuroladder.packs import create_match_bot, load as load_packs
+    from kurobot import KuroBot
 
-    load_packs(force=True)
     races = {"terran": Race.Terran, "zerg": Race.Zerg, "protoss": Race.Protoss, "random": Race.Random}
     mode = CFG.get("mode", "human")
     realtime = mode != "bot_test"
@@ -769,14 +763,12 @@ async def run_match():
     profile = dict(bcfg.get("profile") or {})
     profile.setdefault("name", bcfg.get("name", "KuroBot"))
     profile["log_dir"] = CFG.get("log_dir") or os.path.join(HERE, "data")
-    bcfg = dict(bcfg, profile=profile)
-    bot_ai = create_match_bot(bcfg)
+    bot_ai = KuroBot(str(int(bcfg.get("mmr", 3000))), profile=profile)
     bot_player = Bot(races[bcfg.get("race", "random")], bot_ai, name=bcfg.get("name", "KuroBot"))
     if mode == "bot_test":
         hp = dict(hcfg.get("profile") or {})
         hp["log_dir"] = profile["log_dir"]
-        hcfg = dict(hcfg, profile=hp)
-        seat_ai = create_match_bot(hcfg)
+        seat_ai = KuroBot(str(int(hcfg.get("mmr", 3000))), profile=hp)
         seat_player = Bot(races[hcfg.get("race", "random")], seat_ai, name=hcfg.get("name", "Player"))
     else:
         seat_ai = None
@@ -851,15 +843,15 @@ async def run_match():
         h_task = asyncio.ensure_future(human_side())
         b_task = asyncio.ensure_future(bot_side())
         done, pending = await asyncio.wait({h_task, b_task}, return_when=asyncio.FIRST_COMPLETED)
-        # one side finished: give the other a moment to see the end of the game too
+        # one side finished: give the other up to 20s to see the end of the game too
         if pending:
-            done2, pending = await asyncio.wait(pending, timeout=END_WAIT)
+            done2, pending = await asyncio.wait(pending, timeout=20)
         for t in pending:
             t.cancel()
 
         def outcome_of(task):
             if task.cancelled() or not task.done():
-                return None, UNFINISHED
+                return None, "did not finish"
             if task.exception() is not None:
                 return None, repr(task.exception())
             return task.result(), ""
@@ -877,7 +869,7 @@ async def run_match():
             dur = max(dur, seat_ai.samples[-1]["t"])
         result["duration"] = round(dur)
 
-        if h_res == Result.Victory or (h_res is None and b_res == Result.Defeat and h_err != UNFINISHED):
+        if h_res == Result.Victory or (h_res is None and b_res == Result.Defeat and not h_err.startswith("did not")):
             result["outcome"], result["reason"] = "win", ("opponent left" if getattr(bot_ai, "left_game", False) else "victory")
         elif h_res == Result.Defeat or b_res == Result.Victory:
             result["outcome"], result["reason"] = "loss", "defeat"
@@ -893,8 +885,7 @@ async def run_match():
                 result["outcome"], result["reason"] = "void", "game closed before it started"
         if frozen:
             result["outcome"], result["reason"] = "void", "your opponent's game froze, so this game did not count"
-        # a bot client that broke voids the win; one that was only slow to see the end does not (a frozen one is caught above)
-        if result["outcome"] == "win" and b_res is None and b_err and b_err != UNFINISHED and not getattr(bot_ai, "left_game", False):
+        if result["outcome"] == "win" and b_res is None and b_err and not getattr(bot_ai, "left_game", False):
             result["outcome"], result["reason"] = "void", f"opponent's client failed: {b_err}"
 
         # replay (from the player's client; it holds the whole game)

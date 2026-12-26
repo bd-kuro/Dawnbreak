@@ -459,12 +459,13 @@ def match_row(t, m, go):
         d = mute("placement") if m.get("placement") else dspan
     else:
         d = mute(kind_word(m))
-    t.add([res, matchup(m.get("my_race"), m.get("opp_race"), m.get("opp_name")), (m.get("map_name"), "mute"),
+    opp = None if m.get("kind") == "friend" else dict(id=m.get("opp_id"), name=m.get("opp_name"), human=False)
+    t.add([res, matchup(m.get("my_race"), m.get("opp_race"), m.get("opp_name"), opp=opp), (m.get("map_name"), "mute"),
            (W.fmt_dur(m.get("duration")), "mute"), d, (W.ago(m.get("ts")), "dim")],
           on_click=lambda mid=m.get("id"): go(f"match/{mid}"), rich={0, 4})
 
 
-def matchup(my_race, opp_race, opp_name, extra=None):
+def matchup(my_race, opp_race, opp_name, extra=None, opp=None):
     """'Z vs T  Name' as a widget for a table cell."""
     w = QWidget()
     row = QHBoxLayout(w)
@@ -473,6 +474,8 @@ def matchup(my_race, opp_race, opp_name, extra=None):
     row.addWidget(W.race_chip(my_race))
     row.addWidget(W.label("vs", dim=True, wrap=False))
     row.addWidget(W.race_chip(opp_race))
+    if opp and (opp.get("id") or opp.get("name")):
+        row.addWidget(W.Face(opp, 20))
     row.addWidget(W.label(opp_name or "", bold=True, wrap=False))
     for x in extra or ():
         row.addWidget(x)
@@ -652,6 +655,13 @@ def tier_from_mmr(state, league, mmr):
     return 3 if pos < 1 else 2 if pos < 2 else 1
 
 
+def completed_act(state, key):
+    current = ((state or {}).get("season") or {}).get("key")
+    def valid(k):
+        return isinstance(k, str) and re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", k)
+    return bool(valid(current) and valid(key) and key < current)
+
+
 def title_text(state, cat, prog, tid):
     if not tid:
         return ""
@@ -660,6 +670,12 @@ def title_text(state, cat, prog, tid):
             return a.get("title") or ""
     parts = str(tid).split(":")
     kind, key, ev = (parts + ["", "", ""])[:3]
+    if kind == "crown":
+        v = (prog.get("ranked_rewards") or {}).get(key) or {}
+        no = act_no_of(state, key, v)
+        if completed_act(state, key) and no is not None and (v.get("final") or {}).get("rank") == 1:
+            return f"Episode {no // 3 + 1} Sovereign"
+        return ""
     if kind == "act":
         v = (prog.get("acts") or {}).get(key)
         no = act_no_of(state, key, v)
@@ -687,6 +703,11 @@ def title_text(state, cat, prog, tid):
 def title_choices(state, cat, g):
     out = [(a["id"], a["title"]) for a in (cat.get("achievements") or []) if a.get("title") and (g.get("achievements") or {}).get(a["id"])]
     recent = lambda o: sorted((o or {}).keys(), reverse=True)
+    for k in recent(g.get("ranked_rewards")):
+        tid = f"crown:{k}"
+        text = title_text(state, cat, g, tid)
+        if text:
+            out.append((tid, text))
     for k in recent(g.get("champ")):
         for ev in ((g["champ"][k] or {}).get("won") or {}):
             tid = f"champ:{k}:{ev}"

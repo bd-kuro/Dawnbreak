@@ -254,7 +254,7 @@ tr.me td { background: #8a5cf614; }
 .rtag.r-CN { border-color: #7a5a1e; color: #e0a44a; }
 
 /* ---- progress: pictures, trophies, levels, achievements */
-.pfp { border: 1px solid var(--line2); background: var(--night); object-fit: cover; flex: none; display: block; image-rendering: auto; }
+.pfp { border: 1px solid var(--line2); background: var(--night); object-fit: cover; object-position: center 25%; flex: none; display: block; image-rendering: auto; }
 svg.pfp { shape-rendering: crispEdges; }
 .ptitle { color: var(--violet2); font-weight: 700; font-size: 13.5px; letter-spacing: 0.3px; margin: -6px 0 8px; }
 .trophy { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; line-height: 1.25; }

@@ -37,8 +37,6 @@ from . import clans as clans_mod
 from .core import LEAGUE_NAMES, MAP_NAMES, REGION_NAMES, MAPS, VERSION, app_root, data_dir
 from .game import Ladder
 from .online import OnlineLadder, online_wanted, set_online_wanted
-from . import license as license_mod
-from . import packs as packs_mod
 from .roster import STYLE_NAMES
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -87,10 +85,9 @@ def dev_call(path, body):
 # Everything the window sends is checked here once, so a wrong or broken value is refused in plain words
 # (a 400 the page shows as a toast) and never reaches the ladder code as the wrong type.
 MAX_NUM = 2 ** 53
-INT_FIELDS = ("id", "role", "page", "limit", "offset", "after", "bot", "fixture", "who")
+INT_FIELDS = ("id", "role", "page", "limit", "offset", "after", "bot", "fixture")
 TEXT_FIELDS = ("name", "league", "race", "region", "matchup", "build", "mode", "which", "code", "where", "mime", "data", "kind",
-               "start", "what", "channel", "text", "q", "medal", "around", "game", "key", "email",
-               "kofi_transaction_id", "transaction_id", "tag", "about")
+               "start", "what", "channel", "text", "q", "medal", "around", "game")
 
 
 def num(v, default=0):
@@ -279,16 +276,12 @@ class Handler(BaseHTTPRequestHandler):
         L = LADDER
         if name == "ping":
             return dict(ok=True, version=VERSION, brand=BRAND, stamp=STAMP, pid=os.getpid())
-        if name == "license":
-            return license_mod.view()
         if name == "state":
             L.tick()
             out = L.state()
             c = dev_cfg()
             out["dev"] = bool(c.get("admin_key"))
             out["native"] = _native_ok()
-            out["license"] = license_mod.view()
-            out["packs"] = packs_mod.public_view()
             return out
         if name == "dev_games":
             return dev_call("/admin/games", dict(name=q.get("name") or ""))
@@ -370,11 +363,9 @@ class Handler(BaseHTTPRequestHandler):
             if q.get("bot"):
                 return sc2_social().bot_state(q["bot"])
             return sc2_social().view(channel_ok(q.get("channel")), max(0, q.get("after") or 0))
-        if name == "packs":
-            return packs_mod.public_view()
         if name == "meta":
             return dict(regions=REGION_NAMES, leagues=LEAGUE_NAMES, maps=[dict(key=m, name=MAP_NAMES[m]) for m in MAPS], styles=STYLE_NAMES,
-                        version=VERSION, packs=packs_mod.public_view())
+                        version=VERSION)
         raise ValueError("Unknown request.")
 
     def api_post(self, name, b):
@@ -395,18 +386,7 @@ class Handler(BaseHTTPRequestHandler):
         if name == "settings":
             L.save_settings(b)
             return L.state()
-        if name == "license_activate":
-            license_mod.activate(b.get("key"))
-            return license_mod.view()
-        if name == "license_claim":
-            license_mod.claim(b.get("email"), b.get("kofi_transaction_id") or b.get("transaction_id"))
-            return license_mod.view()
-        if name == "license_check":
-            license_mod.check(force=True)
-            return license_mod.view()
         if name == "queue":
-            if L.online:
-                license_mod.require()
             return dict(current=L.find_match(b.get("mode") or "ranked", b.get("race"), b.get("opts") if isinstance(b.get("opts"), dict) else {}))
         if name == "launch":
             return dict(current=L.launch())
@@ -433,8 +413,6 @@ class Handler(BaseHTTPRequestHandler):
                 L.sim.save()
             return update_mod.apply()
         if name == "mode":
-            if b.get("online"):
-                license_mod.require()
             return switch_ladder(bool(b.get("online"))).state()
         if name == "net_friend":
             if not L.online:
@@ -464,6 +442,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Paste a webhook link and save it first.")
             post_webhook(url, f"{APP_NAME} is linked to this channel. **{L.player()['name']}**'s ranked results will show up here.")
             return dict(ok=True)
+        if name == "rank_reward":
+            if not L.online:
+                raise ValueError("Ranked rewards require the shared ladder.")
+            return dict(player=L.set_rank_reward(b.get("what")))
         if name == "title":
             if not L.online:
                 raise ValueError("Titles are part of the shared ladder.")
@@ -480,17 +462,10 @@ class Handler(BaseHTTPRequestHandler):
             return dict(event=L.start_event(b.get("kind")))
         if name == "event_leave":
             return dict(event=L.leave_event())
-        if name == "sc2_orgs":
-            O = L.orgs
-            if b.get("what") in ("accept", "decline"):
-                return O.answer(b.get("what") == "accept")
-            if b.get("what") == "leave":
-                return O.leave()
-            raise ValueError("Unknown action.")
         if name == "sc2_clans":
             return dict(did=clans_mod.clans_for(L).do(b.get("what"), b))
         if name == "sc2_social":
-            return sc2_social().do(b.get("what"), channel=channel_ok(b.get("channel")), text=b.get("text"), id=b.get("id") or 0)
+            return sc2_social().do(b.get("what"), channel=channel_ok(b.get("channel")), text=b.get("text"), id=b.get("id") or 0, name=b.get("name"))
         if name == "quit":
             threading.Thread(target=shutdown, daemon=True).start()
             return dict(ok=True)
@@ -704,11 +679,6 @@ def main(open_window=True, port=None):
     except Exception:
         pass
     log(f"starting {APP_NAME} {VERSION} python {sys.version.split()[0]} root {app_root()}")
-    try:
-        license_mod.check()
-    except Exception:
-        pass
-    packs_mod.load(force=True)
     LADDER = make_ladder()
     if os.environ.get("KL_NO_DISCORD") != "1":
         PRESENCE = discord_mod.Presence()

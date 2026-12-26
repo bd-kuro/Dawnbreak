@@ -202,12 +202,9 @@ class SocialBase(Whispers):
             b = self.bots.get(row["bot_id"])
             if not b:
                 continue
-            if row["state"] == "outgoing" and now - row["ts"] > 15 + (b["id"] * 37) % 150:          # they answer your request
-                if (b["id"] * 13) % 10 < 9:
-                    self.db.execute("UPDATE friends SET state='friend', ts=? WHERE bot_id=?", (now, b["id"]))
-                    self.post("w:%d" % b["id"], b["id"], b["name"], self._fmt(r.choice(["added", "hey, thanks for the add", "yo", "sup, down to queue sometime"]), b))
-                else:
-                    self.db.execute("DELETE FROM friends WHERE bot_id=?", (b["id"],))
+            if row["state"] == "outgoing":
+                self.db.execute("UPDATE friends SET state='friend', ts=? WHERE bot_id=?", (now, b["id"]))
+                self.post("w:%d" % b["id"], b["id"], b["name"], self._fmt(r.choice(["added", "hey, thanks for the add", "yo", "sup, down to queue sometime"]), b))
             elif row["state"] == "friend" and b["id"] in self.online_ids and b["id"] not in self.party and r.random() < gap / 5400.0:
                 line = self.opener(b, "w:%d" % b["id"])                # a friend says something now and then (never the same line twice)
                 if line:
@@ -472,9 +469,13 @@ class SocialBase(Whispers):
         row = self.db.execute("SELECT state FROM friends WHERE bot_id=?", (b["id"],)).fetchone()
         if row and row["state"] == "incoming":
             return self.answer(b["id"], True)
-        if not row:
-            self.db.execute("INSERT INTO friends VALUES (?,?,?,?)", (b["id"], "outgoing", time.time(), ""))
-            self.db.commit()
+        if row and row["state"] == "friend":
+            return
+        now = time.time()
+        self.db.execute("INSERT OR REPLACE INTO friends VALUES (?,?,?,?)", (b["id"], "friend", now, ""))
+        self.later(self.rng.uniform(2, 6), "w:%d" % b["id"], b["id"],
+                   self._fmt(self.rng.choice(["added", "hey, thanks for the add", "yo", "sup, down to queue sometime"]), b))
+        self.db.commit()
 
     def answer(self, bid, accept):
         bid = int(bid)

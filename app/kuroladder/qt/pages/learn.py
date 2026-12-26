@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QVBoxLayout, QWi
 from ... import brand
 from .. import sc2common as S
 from .. import widgets as W
+from ..coaching import practice
 from ..common import mem
 from ..shell import Page
 from ..theme import C
@@ -139,6 +140,7 @@ class LearnPage(Page):
         p = W.Panel(f"{R.get('name')}: the plan")
         p.add(S.md(R.get("style")))
         self.add(p)
+        self.add(practice(race=race))
         panels = []
         for b in (lc.get("basics") or []) + (R.get("basics") or []):
             bp = W.Panel(b.get("title"))

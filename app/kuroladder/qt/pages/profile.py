@@ -9,6 +9,8 @@ from PySide6.QtGui import QFontMetrics, QImage, QImageWriter
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QHeaderView, QVBoxLayout, QWidget
 
 from .. import sc2common as S
+from .. import rewards as R
+from ..playercard import PlayerCard, race_triangle
 from .. import widgets as W
 from ..shell import Page
 from ..theme import C, font
@@ -44,6 +46,8 @@ def read_picture(path):
     if mime == "image/gif":
         if len(raw) > 1000000:
             raise PictureError("That GIF is over 1 MB. Pick a smaller one.")
+        if not raw.startswith((b"GIF87a", b"GIF89a")) or QImage.fromData(raw).isNull():
+            raise PictureError("That GIF could not be opened. Try a PNG or JPEG.")
         return dict(mime="image/gif", data=base64.b64encode(raw).decode("ascii"))
     img = QImage.fromData(raw)
     if img.isNull():
@@ -51,7 +55,7 @@ def read_picture(path):
     side = min(img.width(), img.height())
     sq = img.copy(QRect((img.width() - side) // 2, (img.height() - side) // 2, side, side))
     sq = sq.scaled(256, 256, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-    for fmt, q, mt in (("WEBP", 86, "image/webp"), ("JPEG", 88, "image/jpeg")):
+    for fmt, q, mt in (("WEBP", 86, "image/webp"), ("JPEG", 88, "image/jpeg"), ("PNG", -1, "image/png")):
         if fmt.encode().lower() not in [bytes(x).lower() for x in QImageWriter.supportedImageFormats()]:
             continue
         ba = QByteArray()
@@ -66,7 +70,10 @@ def read_picture(path):
 class ProfilePage(Page):
     def load(self, page_no=None):
         self._rating_epoch = object()
-        self.pid = int(self.arg.split("/")[0] or 0) if self.arg.split("/")[0].isdigit() else 0
+        # Human friends use negative IDs. Zero opens our own editable profile.
+        ident = self.arg.partition("/")[0]
+        self.pid = int(ident) if ident.removeprefix("-").isdecimal() else 0
+        self._profile_request = request = object()
         if page_no is None:
             page_no = getattr(self, "page_no", 0)
         self.page_no = page_no
@@ -74,8 +81,25 @@ class ProfilePage(Page):
             self.busy()
 
         def got(p):
-            S.get_catalog(self.win, lambda cat: self.render(p, cat))
-        self.fetch("profile", {"id": self.pid, "page": page_no}, ok=got)
+            def ready(cat):
+                if self._profile_request is request:
+                    self._picture_refresh = False
+                    self.render(p, cat)
+            if self._profile_request is request:
+                S.get_catalog(self.win, ready)
+
+        def failed(error):
+            if self._profile_request is not request:
+                return
+            if getattr(self, "_picture_refresh", False) and hasattr(self, "p"):
+                self._picture_refresh = False
+                self._picture_controls()
+                self.toast(error)
+            else:
+                self._picture_refresh = False
+                self.picbtn = self.picdel = None
+                self.fail(error)
+        self.fetch("profile", {"id": self.pid, "page": page_no}, ok=got, fail=failed)
 
     def render(self, p, cat):
         self.p = p
@@ -93,26 +117,33 @@ class ProfilePage(Page):
             self.fetch("sc2_social", {"bot": self.pid}, ok=self.draw_friendbar, fail=lambda e: None)
 
         # ---- head: picture, emblem, name, title, rank line
-        head = QHBoxLayout()
-        head.setSpacing(22)
-        head.addWidget(W.Face(p, 96), 0, Qt.AlignTop)
-        head.addWidget(W.emblem(p.get("league") or "unranked", p.get("tier"), 96), 0, Qt.AlignTop)
+        slots = R.equipped(self.win, p, R.collection(st, p, self.win))
+        card = PlayerCard(slots.get("card"), p.get("league") if p.get("ranked") else "unranked")
+        head = card.body
+        head.addWidget(R.ProfileFace(p, 96, slots.get("frame")), 0, Qt.AlignVCenter)
         col = QVBoxLayout()
-        col.setSpacing(6)
+        col.setSpacing(5)
+        col.addStretch(1)
         nrow = QHBoxLayout()
-        nrow.setSpacing(10)
-        nm = (W.color_span(f"<{p['clan']}>", C["dim"]) + " " if p.get("clan") else "") + f'<span style="color:{C["text"]}">{W.esc(p.get("name"))}</span>'
-        h1 = W.label(nm, rich=True, display=True, size=34, wrap=True)
-        nrow.addWidget(h1)
+        nrow.setSpacing(6)
+        name = (f"<{p['clan']}> " if p.get("clan") else "") + str(p.get("name") or "")
+        h1 = W.label("\u200b".join(name) if len(name)>7 and name.isascii() else name, display=True, size=30, wrap=True)
+        h1.setToolTip(name)
+        h1.setMinimumWidth(1)
+        policy = h1.sizePolicy()
+        policy.setHorizontalPolicy(policy.Policy.Ignored)
+        policy.setHeightForWidth(True)
+        h1.setSizePolicy(policy)
+        nrow.addWidget(h1, 1)
+        extra = []
         if not p.get("is_player") and p.get("friend"):
-            nrow.addWidget(W.badge("friend", "violet2"), 0, Qt.AlignVCenter)
+            extra.append(W.badge("friend", "violet2"))
         elif not p.get("is_player") and p.get("human"):
-            nrow.addWidget(W.badge("player"), 0, Qt.AlignVCenter)
+            extra.append(W.badge("player"))
         if p.get("pro"):
             nrow.addWidget(S.pro_mark(15), 0, Qt.AlignVCenter)
         if (p.get("rivalry") or {}).get("rival"):
-            nrow.addWidget(W.badge("rival", "violet2"), 0, Qt.AlignVCenter)
-        nrow.addStretch(1)
+            extra.append(W.badge("rival", "violet2"))
         col.addLayout(nrow)
         wears = S.title_of(st, cat, p.get("progress"))
         if wears:
@@ -120,16 +151,17 @@ class ProfilePage(Page):
             tr.setSpacing(6)
             if S.pro_title(p["progress"].get("title")):
                 tr.addWidget(S.pro_mark())
-            tl = W.label(wears, wrap=False)
+            tl = W.label(wears, wrap=True)
             tl.setStyleSheet(f"color:{C['violet2']}; font-weight:700; font-size:13.5px;")
             tl.setObjectName("ptitle")
             tr.addWidget(tl)
             tr.addStretch(1)
             col.addLayout(tr)
-        line = [W.region_tag(p.get("region")), W.race_chip(p.get("race")),
+        line = [W.emblem(p.get("league") or "unranked", p.get("tier"), 30), W.region_tag(p.get("region")), W.race_chip(p.get("race")),
                 W.label(W.color_span(p.get("league_name") or "", W.league_color(p.get("league")), True), rich=True, wrap=False)]
         if p.get("ranked"):
-            line.append(W.label(f"{p.get('mmr')} MMR, rank {p.get('rank')} of {p.get('total')}", muted=True, wrap=False))
+            line.append(W.label(f"{p.get('mmr')} MMR", bold=True, wrap=False))
+            line.append(W.label(f"#{p.get('rank')} of {p.get('total')}", color="#c4bfda", wrap=False))
         else:
             line.append(W.label(f"placement {p.get('placements')} of 5", muted=True, wrap=False))
         if not p.get("is_player"):
@@ -151,11 +183,12 @@ class ProfilePage(Page):
         if p.get("clan_invite"):
             self.claninvite = W.Button("Invite to your clan", self._clan_invite)
             line.append(self.claninvite)
-        col.addLayout(W.hbox(*line, None, spacing=6))
+        col.addWidget(W.flow(line + extra, spacing=6))
         bits = (p.get("background") or "") + (". " + p["activity"] if p.get("activity") else "")
         bits += ". On the rise lately" if p.get("arc") == "rising" else ". Has been slipping lately" if p.get("arc") == "falling" else ""
         bits += (". " + p["country"]) if p.get("country") else ""
-        col.addWidget(W.label(bits, muted=True, small=True))
+        if bits and not p.get("is_player"):
+            col.addWidget(W.label(bits, muted=True, small=True))
         self.picbtn = self.picdel = None
         if p.get("is_player") and p.get("progress"):
             self.picbtn = W.Button("Change picture" if p.get("avatar_url") else "Add a picture", self._pick_picture)
@@ -163,9 +196,21 @@ class ProfilePage(Page):
             if p.get("avatar_url"):
                 self.picdel = W.Button("Remove", self._remove_picture, kind="ghost")
                 tools.append(self.picdel)
-            col.addLayout(W.hbox(*tools, None, spacing=6))
+            self._picture_controls()
+            col.addWidget(W.flow(tools, spacing=6))
+        col.addStretch(1)
         head.addLayout(col, 1)
-        self.add(head)
+        pin = slots.get("pin")
+        if pin and pin[0] == "badge":
+            head.addWidget(race_triangle(self.win, p, pin[1]), 0, Qt.AlignVCenter)
+        self.add(card)
+        if p.get("is_player"):
+            deck = slots.get("card")
+            txt = (f"{S.act_tag(deck[1]['no'])}   /   {R.THEMES[(deck[1]['no']//3)%4]} player card"
+                   if deck else "Ranked rewards")
+            self.add(W.hbox((W.label(txt, color="mute", small=True), 1),
+                            W.Button("View collection", lambda: self.go("rewards"), "ghost")))
+        R.show_profile(self, p, slots)
 
         # ---- tiles
         items = []
@@ -335,7 +380,7 @@ class ProfilePage(Page):
         elif f == "outgoing":
             lay.addWidget(W.label("Friend request sent", muted=True, wrap=False))
         else:
-            self.sfadd = W.Button("Accept friend request" if f == "incoming" else "Add friend", lambda: self._social("request", "Friend request sent."), kind="red")
+            self.sfadd = W.Button("Accept friend request" if f == "incoming" else "Add friend", lambda: self._social("request", "Added as friend."), kind="red")
             lay.addWidget(self.sfadd)
         lay.addStretch(1)
         self.friendbar.show()
@@ -363,7 +408,17 @@ class ProfilePage(Page):
         tid = tid or ""
         self.post("title", {"id": tid}, ok=lambda _r: (self.toast("Title set." if tid else "Title removed."), self.load(self.page_no)))
 
+    def _picture_busy(self):
+        return getattr(self.win, "_picture_pending", False) or getattr(self, "_picture_refresh", False)
+
+    def _picture_controls(self):
+        for button in (getattr(self, "picbtn", None), getattr(self, "picdel", None)):
+            if button is not None:
+                button.setEnabled(not self._picture_busy())
+
     def _pick_picture(self, path=None):
+        if self._picture_busy():
+            return
         if path is None:
             path, _ = QFileDialog.getOpenFileName(self, "Pick a picture", "", "Pictures (*.png *.jpg *.jpeg *.webp *.gif)")
         if not path:
@@ -373,10 +428,28 @@ class ProfilePage(Page):
         except PictureError as e:
             self.toast(str(e))
             return
-        self.post("avatar", pic, ok=lambda _r: (self.toast("Picture saved."), self._repaint_state()))
+        self._save_picture(pic, "Picture saved.")
 
     def _remove_picture(self):
-        self.post("avatar", {"clear": True}, ok=lambda _r: (self.toast("Picture removed."), self._repaint_state()))
+        self._save_picture({"clear": True}, "Picture removed.")
 
-    def _repaint_state(self):
-        self.load(self.page_no)
+    def _save_picture(self, payload, message):
+        win = self.win
+        if self._picture_busy() or win.page is not self or not self.p.get("is_player"):
+            return
+        # The window survives navigation. A new profile must see the same pending write.
+        win._picture_pending = True
+        self._picture_controls()
+
+        def finish(error=None):
+            win._picture_pending = False
+            page = win.page
+            if isinstance(page, ProfilePage) and (getattr(page, "pid", None) == 0
+                                                  or getattr(page, "p", {}).get("is_player")):
+                page._picture_refresh = error is None
+                page._picture_controls()
+                if error is None:
+                    page.load(page.page_no)
+            win.toast(error if error is not None else message)
+
+        win.api.post("avatar", payload, ok=lambda _: finish(), fail=finish, owner=win)

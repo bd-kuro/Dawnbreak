@@ -113,9 +113,15 @@ def apply(restart=True):
         for n in names:
             dest = os.path.join(root, n)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
+            # Qt can hold installed fonts open. Never replace a byte-identical file.
+            incoming = z.read(n)
+            if os.path.isfile(dest) and os.path.getsize(dest) == len(incoming):
+                with open(dest, "rb") as installed:
+                    if installed.read(len(incoming) + 1) == incoming:
+                        continue
             tmp = dest + ".kl_new"
             with open(tmp, "wb") as f:
-                f.write(z.read(n))
+                f.write(incoming)
             os.replace(tmp, dest)
         with _lock:
             STATE.update(available=False, installed=st["latest"])

@@ -10,7 +10,7 @@ import time
 
 from .brand import NAME as APP_NAME, SLUG as DATA_SLUG, OLD_SLUG
 
-VERSION = "2.0.3"
+VERSION = "2.0.2.4"
 
 # --------------------------------------------------------------------------- leagues
 # Your rank IS your MMR: cross a line and the league changes right away, up or down.
@@ -212,7 +212,8 @@ def progress_view(prog) -> dict:
     prog = prog or {}
     races = {r: level_of((prog.get("rx") or {}).get(r, 0)) for r in ("terran", "zerg", "protoss")}
     return dict(xp=int(prog.get("xp") or 0), account=level_of(prog.get("xp")), races=races, achievements=prog.get("ach") or {},
-                title=prog.get("title"), acts=prog.get("acts") or {}, champ=prog.get("champ") or {}, pro=prog.get("pro") or {}, games=int(prog.get("g") or 0), wins=int(prog.get("w") or 0))
+                ranked_rewards=prog.get("ranked_rewards") or {}, reward_slots=prog.get("reward_slots") or {},
+                rewards_enabled="ranked_rewards" in prog, title=prog.get("title"), acts=prog.get("acts") or {}, champ=prog.get("champ") or {}, pro=prog.get("pro") or {}, games=int(prog.get("g") or 0), wins=int(prog.get("w") or 0))
 
 
 def expected(ra: float, rb: float) -> float:
@@ -232,7 +233,7 @@ def rating_delta(r_me: float, r_opp: float, won: float, k: float) -> float:
 # ---- how YOUR MMR moves (the shared ladder's service has the same rules: humanDelta in index.js)
 PLACEMENT_MIN, PLACEMENT_MAX = 300.0, 500.0     # a placement game: 400 against an equal opponent, never under 300
 MIN_NEAR = 50.0           # every game moves you at least this much when the opponent is within two ranks
-MIN_FAR = 30.0            # ...and at least this much when they are further away
+MIN_FAR = 25.0            # ...and at least this much when they are further away
 
 
 def tier_index(mmr: float) -> int:
@@ -331,9 +332,11 @@ def human_delta(mmr: float, opp: float, won: bool, games_this_season: int, seaso
     raw = k_factor(games_this_season, False, season_no) * surprise
     if bot:
         return raw if won else -raw
-    # The minimum, win or lose: 50 within two ranks, 30 further apart.
+    # The minimum: 50 within two ranks, 25 further apart. One exception: beating someone more than two
+    # ranks BELOW you is worth only what the odds say, or whoever is on top could farm weaker players
+    # and climb without end.
     gap = tier_index(mmr) - tier_index(opp)
-    floor = MIN_NEAR if abs(gap) <= 2 else MIN_FAR
+    floor = MIN_NEAR if abs(gap) <= 2 else 0.0 if (won and gap > 2) else MIN_FAR
     mag = max(raw, floor)
     if not placement:
         run = (streak + 1 if streak > 0 else 1) if won else (-streak + 1 if streak < 0 else 1)

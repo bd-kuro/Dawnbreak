@@ -8,6 +8,7 @@ import re
 import threading
 import time
 
+from .bot_pfps import bot_avatar_url
 from .core import data_dir, league_label
 from .botdm import BotDMs
 from .social import DB, SocialBase
@@ -164,7 +165,7 @@ class Sc2Social(BotDMs, SocialBase):
         ranked = self.is_ranked(b)
         return dict(id=b["id"], name=b["name"], ranked=ranked, mmr=round(b["mmr"]) if ranked else None, medal=self.label(b), medal_key="",
                     role_name=RACE.get(b.get("race"), ""), wins=b.get("s_wins", 0), losses=b.get("s_losses", 0), streak=b.get("streak", 0),
-                    region=b.get("region") or "")
+                    region=b.get("region") or "", avatar_url=bot_avatar_url(b.get("id"), b.get("name"), human=False))
 
     def top_name(self):
         top = [b for b in self.L.sim.standings(None)[:3] if not b.get("human")]
@@ -309,7 +310,14 @@ class Sc2Social(BotDMs, SocialBase):
             elif what == "seen":
                 self.mark_seen(a.get("channel") or "general")
             elif what == "request":
-                self.request(a.get("id"))
+                bid = a.get("id")
+                if not bid and a.get("name"):
+                    want = str(a.get("name") or "").strip().lower()
+                    hit = next((i for i, b in self.bots.items() if str(b.get("name", "")).strip().lower() == want), None)
+                    if hit is None:
+                        raise ValueError("No bot on the ladder has that name.")
+                    bid = hit
+                self.request(bid)
             elif what in ("accept", "decline"):
                 self.answer(a.get("id"), what == "accept")
             elif what == "remove":

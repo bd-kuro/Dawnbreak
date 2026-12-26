@@ -299,6 +299,8 @@ class ClanPage(ClanBase):
             pr.setContentsMargins(0, 0, 0, 0)
             pr.setSpacing(7)
             pr.addWidget(dot)
+            if not pl.get("me") and not pl.get("human"):
+                pr.addWidget(W.Face(pl, 22))
             pr.addWidget(name_row(name, bd, self))
             if pl.get("mmr") is None:
                 mmr = W.label("–", muted=True)

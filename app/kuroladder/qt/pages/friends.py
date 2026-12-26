@@ -80,11 +80,13 @@ class FriendsPage(Page):
     def load(self):
         self.busy()
         sh = self.state.get("shared") or {}
+        def finish(d, nf):
+            self.fetch("sc2_social", None, ok=lambda sc: self.render(d, nf, sc), fail=lambda _e: self.render(d, nf, None))
         if sh.get("on") and sh.get("registered"):
-            self.fetch_many([("friends", None)], ok=lambda r: self.fetch("net_friends", None, ok=lambda nf: self.render(r[0], nf),
-                                                                        fail=lambda e: self.render(r[0], dict(friends=[], code=None))))
+            self.fetch_many([("friends", None)], ok=lambda r: self.fetch("net_friends", None, ok=lambda nf: finish(r[0], nf),
+                                                                        fail=lambda e: finish(r[0], dict(friends=[], code=None))))
         else:
-            self.fetch("friends", None, ok=lambda d: self.render(d, None))
+            self.fetch("friends", None, ok=lambda d: finish(d, None))
 
     # -------------------------------------------------- shared ladder
     def shared_box(self, nf):
@@ -138,10 +140,68 @@ class FriendsPage(Page):
         self.post("net_friend", dict(code=code, remove=True), ok=done, fail=lambda e: (self.toast(e), done()))
 
     # -------------------------------------------------- the page
-    def render(self, d, nf):
+    def bot_friends_box(self, sc):
+        cols = W.Columns((1, 1))
+        fr = (sc or {}).get("friends") or []
+        p = W.Panel()
+        online = sum(1 for f in fr if f.get("state") != "offline")
+        p.add(W.hbox(W.h2("Bot friends"), None, W.label(f"{online} of {len(fr)} online", muted=True, small=True, wrap=False)))
+        if fr:
+            for f in fr:
+                row = QWidget()
+                lay = QHBoxLayout(row)
+                lay.setContentsMargins(0, 4, 0, 4)
+                lay.setSpacing(8)
+                st = f.get("state")
+                lay.addWidget(W.dot("game" if st == "game" else "on" if st == "online" else ""))
+                lay.addWidget(W.Face(f, 26))
+                nm = S.ClickLabel(f.get("name") or "", lambda fid=f.get("id"): self.go(f"profile/{fid}"), wrap=False)
+                nm.setStyleSheet(nm.styleSheet() + "font-weight:700;")
+                lay.addWidget(nm)
+                lay.addWidget(W.label(f.get("medal") or "Unranked", muted=True, small=True, wrap=False))
+                lay.addStretch(1)
+                wb = W.Button("Whisper", lambda fid=f.get("id"): self.go(f"chat/w:{fid}"))
+                wb.setFont(W.font(12, 700))
+                rb = W.Button("Remove", lambda fid=f.get("id"): self.remove_bot_friend(fid), kind="ghost")
+                rb.setFont(W.font(12, 700))
+                lay.addWidget(wb)
+                lay.addWidget(rb)
+                p.add(row)
+        else:
+            p.add(W.empty("No bot friends yet. Add a bot by name or from their profile."))
+        cols.cols[0].addWidget(p)
+        q = W.Panel("Add a ladder bot")
+        self.bname = W.line_edit("e.g. Lucifer Morningstar", max_len=32, width=220)
+        self.bname.returnPressed.connect(self.add_bot_friend)
+        q.add(W.field("Bot's exact name", self.bname))
+        self.badd = W.Button("Add bot friend", self.add_bot_friend, kind="red")
+        q.add(W.hbox(self.badd, W.Button("Open bot friends", lambda: self.go("bfriends"), kind="ghost"), None))
+        q.add(W.label("Adds any AI bot on the ladder to your bot friends list so you can whisper them anytime.", muted=True, small=True))
+        cols.cols[1].addWidget(q)
+        return cols.finish()
+
+    def add_bot_friend(self):
+        name = self.bname.text().strip()
+        if not name:
+            return
+        self.badd.setEnabled(False)
+        def ok(_r):
+            self.toast(f"Added {name} as a bot friend.")
+            self.load()
+        def fail(e):
+            self.badd.setEnabled(True)
+            self.toast(e)
+        self.post("sc2_social", dict(what="request", name=name), ok=ok, fail=fail)
+
+    def remove_bot_friend(self, bid):
+        self.post("sc2_social", dict(what="remove", id=int(bid)), ok=lambda _r: self.load(), fail=self.toast)
+
+    def render(self, d, nf, sc=None):
         self.clear()
         sh = self.state.get("shared") or {}
         self.add(W.h1("Friends"))
+        if sc is not None:
+            self.add(self.bot_friends_box(sc))
         if nf is not None:
             box = self.shared_box(nf)
         elif not sh.get("on"):

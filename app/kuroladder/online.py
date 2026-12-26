@@ -18,6 +18,7 @@ import urllib.request
 from . import events as ev
 from . import replay as replay_mod
 from . import roster
+from .bot_pfps import bot_avatar_url
 from . import winutil
 from .core import (GM_SIZE, merge_players, RACE_KEYS, career, ensure_races, set_active_race, sync_active, is_gm, set_lines, lines as league_lines, START_MMR, MAP_NAMES, MAPS, PLACEMENTS, VERSION, data_dir, fmt_time, league_label, league_of, season_bounds,
                    season_name, REGIONS, hard_act, progress_view)
@@ -91,13 +92,6 @@ class Net:
             headers["Content-Type"] = "application/json"
         if self.token:
             headers["Authorization"] = "Bearer " + self.token
-        try:
-            from . import license as license_mod
-            if path not in ("/license/activate", "/license/claim", "/license/status") and not license_mod.load().get("session"):
-                license_mod.check()
-            headers.update(license_mod.headers())
-        except Exception:
-            pass
         req = urllib.request.Request(SERVICE + path, data=data, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -107,27 +101,16 @@ class Net:
             self.ok, self.error, self.last_ok = True, None, time.time()
             return json.loads(raw.decode("utf-8"))
         except urllib.error.HTTPError as e:
-            code = None
             try:
                 raw = e.read()
                 if e.headers.get("Content-Encoding") == "gzip":
                     raw = gzip.decompress(raw)
-                payload = json.loads(raw.decode("utf-8"))
-                msg = payload.get("error") or f"HTTP {e.code}"
-                code = payload.get("code")
+                msg = json.loads(raw.decode("utf-8")).get("error") or f"HTTP {e.code}"
             except Exception:
                 msg = f"The shared ladder answered with an error ({e.code})."
             if e.code >= 500:
                 self.ok, self.error = False, msg
-            if e.code == 403 and code in ("subscription_required", "subscription_expired", "device_limit_reached", "revoked"):
-                try:
-                    from . import license as license_mod
-                    license_mod.note_denied(code, msg)
-                except Exception:
-                    pass
-            err = NetError(msg, e.code)
-            err.code = code
-            raise err
+            raise NetError(msg, e.code)
         except NetError:
             raise
         except Exception as e:
@@ -303,7 +286,6 @@ class OnlineLadder(Ladder):
         self.last_ping = 0.0
         self.last_roster = 0.0
         self.sync_lock = threading.Lock()
-        self.pending_lock = threading.Lock()
         self.fresh = False
 
     def account(self):
@@ -476,10 +458,15 @@ class OnlineLadder(Ladder):
                         clans_for(self).take_mine(r.get("clan"))
                         with self.lock:
                             self.net_friends = friends
+                            self._reward_period = None
+                            self._rank_observation = (None, None, {})
                             if not self.store.get("pending_result"):
                                 self.take_me(r.get("me"))
                                 if r.get("me"):
                                     self._rating_synced = time.time()
+                                if r.get("me"):
+                                    self._reward_period = (world.get("season") or {}).get("key")
+                                    self._rank_observation = (world, r["me"].get("id"), r["me"].get("races"))
                         self.sync_webhook()
                     else:
                         world = self.net.call("/world") or {}
@@ -570,12 +557,49 @@ class OnlineLadder(Ladder):
                                 top=g["a"] < 0 or g["b"] < 0, near=False))
         return out[:limit]
 
+    def races_view(self, p=None):
+        """Current personal race evidence only. A leaderboard position alone never proves GM."""
+        p = p or self.player()
+        rows = super().races_view(p)
+        world = self.world or {}
+        season = world.get("season") or {}
+        lines = world.get("lines") or {}
+        ids = lines.get("gm_ids")
+        now = time.time()
+        source, owner, ratings = getattr(self, "_rank_observation", (None, None, {}))
+        # A different /me result may have arrived between pings. Wait for all races to
+        # agree again before assigning the single best-race membership to any of them.
+        current = (world is source and owner and self.sim.me_id == -owner
+                   and season.get("key") == getattr(self, "_reward_period", None) == time.strftime("%Y-%m", time.gmtime(now))
+                   and (season.get("ends") or 0) > now and not self.store.get("pending_result")
+                   and self.net.ok and 0 <= now - (world.get("t") or 0) <= 300
+                   and isinstance(ids, list) and len(ids) == lines.get("gm_n")
+                   and lines.get("lines") == league_lines()["lines"]
+                   and isinstance(ratings, dict) and all(
+                       isinstance(ratings.get(race), dict) and
+                       all(ratings[race].get(k) == p["races"].get(race, {}).get(k)
+                           for k in ("ranked", "mmr", "placements_left", "s_wins", "s_losses"))
+                       for race in RACE_KEYS))
+        best = max((e["mmr"] for e in p["races"].values() if e.get("ranked")), default=None)
+        for row in rows:
+            row["act_verified"] = bool(current and row["ranked"] and row["placements_left"] == 0)
+            if row["ranked"]:
+                mmr = p["races"][row["race"]]["mmr"]
+                gm = row["act_verified"] and self.sim.me_id in ids and mmr == best
+                key, tier = league_of(mmr, gm)
+                row.update(league=key, tier=tier, league_name=league_label(mmr, gm))
+        return rows
+
     def profile_view(self, pid, page=0, per=25):
         pid = int(pid)
         if pid == 0 or pid == self.sim.me_id:
             with self.lock:
                 out = self.my_profile(page, per)
                 out["code"] = self.account().get("code")
+                season = (self.world or {}).get("season") or {}
+                if (season.get("key") == getattr(self, "_reward_period", None)
+                        and (season.get("ends") or 0) > time.time() and not self.store.get("pending_result")):
+                    out["reward_period"] = season.get("key")
                 return out
         try:
             data = self.net.call(f"/profile?id={pid}")
@@ -609,7 +633,7 @@ class OnlineLadder(Ladder):
                 league_name=(league_label(base["mmr"], out["league"] == "grandmaster") if ranked else "Unranked"),
                 total=len(self.sim.standings()) + 1, human=human, trophies=(rec.get("trophies") or {}) if human else {},
                 progress=progress_view(rec.get("prog")) if human else None,
-                avatar_url=self.avatar_url(pid, who.get("avatar")) if human else None)
+                avatar_url=self.avatar_url(pid, who.get("avatar")) if human else bot_avatar_url(pid, who.get("name"), human=False))
             if human:
                 # another player's tier is their own app's: the server keeps it for the act
                 key = ((self.world or {}).get("season") or {}).get("key")
@@ -724,13 +748,6 @@ class OnlineLadder(Ladder):
         opts = opts if isinstance(opts, dict) else {}
         if isinstance(opts.get("bot_id"), (int, float)) and opts["bot_id"] < 0:
             raise ValueError("That is a real player. Ranked games against friends are coming to the shared ladder.")
-        if mode == "ranked":
-            # the service has one game per player: a new search would throw away the game a kept result still belongs to
-            with self.lock:
-                self.poll()
-            self.retry_pending()
-            if self.store.get("pending_result"):
-                raise ValueError("Your last ranked result has not reached the shared ladder yet. Try again in a moment, or play an unranked game.")
         self.queued = None
         self._test_pick = mode == "test"
         try:
@@ -818,6 +835,28 @@ class OnlineLadder(Ladder):
         self.store.set("catalog", dict(at=time.time(), data=data))
         return data
 
+    def set_rank_reward(self, token):
+        if not isinstance(token, str) or not token or len(token) > 32:
+            raise ValueError("Invalid reward.")
+        try:
+            r = self.net.call("/me", dict(reward=token))
+        except NetError as e:
+            raise ValueError(str(e))
+        me = r.get("me") or {}
+        prog = (me.get("rec") or {}).get("prog") or {}
+        if "ranked_rewards" not in prog:
+            raise ValueError("The shared ladder does not support equipping rewards yet.")
+        kind, _, key = token.partition(":")
+        slots = prog.get("reward_slots") or {}
+        slot = {"border": "frame", "frame": "frame", "gm": "frame", "card": "card", "banner": "banner"}.get(kind, "pin")
+        if (key in slots if kind == "clear" else slots.get(slot) != token):
+            raise ValueError("The shared ladder did not confirm this selection. Please refresh.")
+        with self.lock:
+            player = self.player()
+            player.setdefault("prog", {})["reward_slots"] = slots
+            self.save_player(player)
+        return self.player_view()
+
     def set_title(self, ach_id):
         try:
             r = self.net.call("/me", dict(title=str(ach_id or "")))
@@ -837,35 +876,34 @@ class OnlineLadder(Ladder):
         return self.player_view()
 
     def retry_pending(self):
-        """Send a kept result again. Its game is the match saved with the same time."""
-        with self.pending_lock:
-            pend = self.store.get("pending_result")
-            if not pend:
-                return
-            r = None
-            if time.time() - pend["since"] <= 5400:
-                try:
-                    r = self.net.call("/result", pend["body"], timeout=15)
-                except NetError as e:
-                    if e.status != 409:                 # 409: the service no longer has that game
-                        return
-            with self.lock:
+        pend = self.store.get("pending_result")
+        if not pend:
+            return
+        if time.time() - pend["since"] > 5400:
+            self.store.set("pending_result", None)
+            return
+        try:
+            r = self.net.call("/result", pend["body"], timeout=15)
+        except NetError as e:
+            if e.status == 409:                     # the service no longer has that game
                 self.store.set("pending_result", None)
-                rating = dict(pending=False)
-                counted = bool(r and r.get("counted"))
-                if counted:
-                    p = self.player()
-                    self.apply_result(p, r)
-                    self.save_player(p)
-                    rating.update(before=round(r["before"]), after=round(r["after"]), delta=round(r["delta"], 1))
-                row = self.store.one("SELECT id, stats FROM matches WHERE ts=? AND kind='ranked'", (pend["since"],))
-                if not row:
-                    return
-                st = json.loads(row["stats"] or "{}")
-                st.setdefault("rating", {}).update(rating)
-                self.store.run("UPDATE matches SET stats=? WHERE id=?", (json.dumps(st), row["id"]))
-                if counted:
-                    self.store.run("UPDATE matches SET mmr_before=?, mmr_after=?, delta=? WHERE id=?", (r["before"], r["after"], r["delta"], row["id"]))
+            return
+        with self.lock:
+            self.store.set("pending_result", None)
+            if r.get("counted"):
+                p = self.player()
+                self.apply_result(p, r)
+                self.save_player(p)
+                row = self.store.one("SELECT id, stats FROM matches ORDER BY id DESC LIMIT 1")
+                if row:
+                    try:
+                        st = json.loads(row["stats"] or "{}")
+                        st.setdefault("rating", {}).update(before=round(r["before"]), after=round(r["after"]), delta=round(r["delta"], 1),
+                                                           pending=False)
+                        self.store.run("UPDATE matches SET mmr_before=?, mmr_after=?, delta=?, stats=? WHERE id=?",
+                                       (r["before"], r["after"], r["delta"], json.dumps(st), row["id"]))
+                    except Exception:
+                        pass
 
     # ------------------------------------------------------------------ friends on the shared ladder
     def net_friends_view(self):

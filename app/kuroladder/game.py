@@ -300,7 +300,7 @@ class Ladder:
                        streak=e.get("streak", 0))
             if e.get("ranked"):
                 rank = self.sim.rank_of(e["mmr"])
-                gm = self.my_gm(rank, e["mmr"], p)
+                gm = is_gm(rank)
                 row.update(mmr=round(e["mmr"]), peak=round(e.get("peak") or e["mmr"]), rank=rank, league=league_of(e["mmr"], gm)[0],
                            tier=league_of(e["mmr"], gm)[1], league_name=league_label(e["mmr"], gm))
             out.append(row)
@@ -618,6 +618,9 @@ class Ladder:
             out["h2h"] = h2h
             out["h2h_wins"] = sum(1 for m in h2h if m["outcome"] == "win")
             out["h2h_losses"] = sum(1 for m in h2h if m["outcome"] == "loss")
+            if not out.get("avatar_url"):
+                from .bot_pfps import bot_avatar_url
+                out["avatar_url"] = bot_avatar_url(b["id"], b["name"], human=False)
             return out
 
     def my_profile(self, page=0, per=25):
@@ -901,20 +904,9 @@ class Ladder:
             games_now, streak_now, opp_est = p["s_wins"] + p["s_losses"], int(p.get("streak") or 0), self.est(b)
             if b["id"] in self.sim.sessions:
                 self.sim.sessions[b["id"]] = max(self.sim.sessions[b["id"]], time.time() + 1800)
-            engine = "kurobot"
-            want_engine = opts.get("engine") or opts.get("pack_bot")
-            if want_engine:
-                from .packs import CORE_BOT_ID, PackError, load as load_packs
-                engine = str(want_engine).strip()
-                registry = load_packs()
-                if engine not in registry["bots"]:
-                    raise PackError("Unknown bot pack engine %s." % engine)
-                if engine != CORE_BOT_ID and mode == "ranked":
-                    raise ValueError("Pack bots are for unranked and practice games.")
             self.current = dict(
                 token=token, phase="found", mode=mode, created=time.time(), race=race, map=game_map,
                 bot_id=b["id"], bot_race=bot_race, level=level, event_id=event_id, series=series,
-                engine=engine,
                 card=self.opp_card(b), placement=placement,
                 stakes=(dict(win=round(human_delta(p["mmr"], opp_est, True, games_now, self.sim.season_no, bool(placement), streak_now)),
                              loss=round(human_delta(p["mmr"], opp_est, False, games_now, self.sim.season_no, bool(placement), streak_now)))
@@ -930,7 +922,7 @@ class Ladder:
         if not c:
             return None
         out = {k: c.get(k) for k in ("token", "phase", "mode", "race", "map", "card", "placement", "stakes", "search_s",
-                                     "series", "result_id", "error", "event_id", "test_note", "legend", "engine")}
+                                     "series", "result_id", "error", "event_id", "test_note", "legend")}
         out["map_name"] = MAP_NAMES.get(c["map"], c["map"])
         out["bot_race"] = c["bot_race"] if c["card"]["race"] != "random" or c["phase"] not in ("found",) else "random"
         st = c.get("status") or {}
@@ -992,7 +984,7 @@ class Ladder:
             cfg = dict(
                 match_id=c["token"], mode="human", map_path=map_path,
                 human=dict(name=p["name"], race=c["race"]),
-                bot=dict(name=b["name"], race=c["bot_race"], mmr=c["level"], engine=c.get("engine") or "kurobot",
+                bot=dict(name=b["name"], race=c["bot_race"], mmr=c["level"],
                          profile=dict(name=b["name"], style=b["style"], manner=b["manner"], talk=b["talk"], panic=b["panic"],
                                       tilt=b["tilt"], gg=b["gg"], lines=None, morningstar=special)),
                 fullscreen=s["display_mode"] != "windowed", display_mode=s["display_mode"], gamma=s["gamma"],
@@ -1020,7 +1012,7 @@ class Ladder:
                 raise ValueError(f"Could not start the game runner: {e}")
             c.update(phase="launching", proc=proc, dir=d, cfg=cfg, launched=time.time())
             self.store.set("running", dict(token=c["token"], pid=proc.pid, dir=d, snapshot={k: c[k] for k in
-                           ("token", "mode", "race", "map", "bot_id", "bot_race", "level", "event_id", "placement", "card", "series", "legend", "engine")}))
+                           ("token", "mode", "race", "map", "bot_id", "bot_race", "level", "event_id", "placement", "card", "series", "legend")}))
             return self.current_view()
 
     def poll(self):
@@ -1221,7 +1213,7 @@ class Ladder:
             if counted and mode == "ranked":
                 self.refresh_lines(force=True)       # the top of the ladder just moved: who is Grandmaster is worked out again now, not within the hour
             rank_after = self.sim.rank_of(p["mmr"]) if p.get("ranked") else None
-            gm = bool(rank_after and self.my_gm(rank_after, p["mmr"], p))
+            gm = bool(rank_after and is_gm(rank_after))
             score["rating"] = dict(before=round(before), after=round(p["mmr"]), delta=round(delta, 1), placement=bool(placement),
                                    placements_left=p.get("placements_left", 0), ranked=p.get("ranked", False),
                                    league=league_label(p["mmr"], gm) if p.get("ranked") else None,

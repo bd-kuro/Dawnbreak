@@ -27,7 +27,7 @@ def app_window():
 
 NAV = [("", "StarCraft II"), ("play", "Play"), ("ladder", "Ladder"), ("chat", "Chat"), ("friends", "Friends"),
        ("matches", "Matches"), ("stats", "Stats"), ("learn", "Learn"), ("events", "Tournaments"), ("orgs", "Orgs"),
-       ("clans", "Clans"), ("profile/0", "Profile"),
+       ("clans", "Clans"), ("profile/0", "Profile"), ("rewards", "Ranked rewards"),
        ("", brand.SHORT), ("scene", "Scene"), ("inbox", "Inbox"), ("settings", "Settings"), ("dev", "Dev tools")]
 NAV_ALSO = dict(match="matches", event="events", bfriends="chat",
                 clan="clans")
@@ -221,7 +221,13 @@ class Rail(QFrame):
             if head is not None and sec in self.shut and pending:
                 head.setText(head.text() + f"   ({pending})")
 
-        for k, text in NAV:
+        from .pages.moba import library
+        games = library(win)
+        nav = NAV
+        if games and games.link:
+            title = self.fontMetrics().elidedText(games.link.name, Qt.ElideRight, 136)
+            nav = [("", "My games"), ("moba", title.replace("&", "&&"))] + NAV
+        for k, text in nav:
             if not k:
                 close_head()
                 sec, pending = text, 0
@@ -445,23 +451,16 @@ class MainWindow(QMainWindow):
             self.maps = self.maps or (res[0] or {}).get("maps")
             self.update_info = res[1]
             self.state = res[2]
-            if self.state is not None:
-                self.state["license"] = res[3] if len(res) > 3 else (self.state.get("license") or {})
             self.rail.draw()
             hooks.after_state(self)
-            lic = (self.state or {}).get("license") or {}
-            shared_on = bool(((self.state or {}).get("shared") or {}).get("on"))
-            if self.state is not None and shared_on and not lic.get("ok") and (self.route or "").split("/")[0] != "lockout":
-                self.open("lockout")
-                return
             if then:
                 then()
         def got_update(u):
             self.update_info = u
         # the update check needs the internet and may fail; it never holds up the page
         self.api.get("update", ok=got_update, fail=lambda e: None)
-        calls = [("maps", None), ("state", None), ("license", None)]
-        self.api.many(calls, ok=lambda res: ok([res[0], self.update_info, res[1], res[2] if len(res) > 2 else None]),
+        calls = [("maps", None), ("state", None)]
+        self.api.many(calls, ok=lambda res: ok([res[0], self.update_info, res[1]]),
                       fail=lambda e: (self.toast(e), then and then()) if then else self.toast(e))
 
     def poll_social(self):
@@ -521,11 +520,6 @@ class MainWindow(QMainWindow):
         def start():
             self._slow.stop() if False else None
             try:
-                lic = (self.state or {}).get("license")
-                shared_on = bool(((self.state or {}).get("shared") or {}).get("on"))
-                if lic is not None and shared_on and not lic.get("ok") and name != "lockout":
-                    self.open("lockout")
-                    return
                 self.page.load()
             except Exception as e:
                 import traceback

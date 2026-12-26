@@ -30,6 +30,8 @@ def player_cell(r, you=True):
     row.setContentsMargins(0, 0, 0, 0)
     row.setSpacing(7)
     row.addWidget(W.dot("game" if r.get("in_game") else "on" if r.get("online") else ""))
+    if not r.get("is_player") and not r.get("human") and (r.get("id") or r.get("name")):
+        row.addWidget(W.Face(r, 22))
     n = QLabel()
     n.setTextFormat(Qt.RichText)
     n.setText(W.name_html(r))
