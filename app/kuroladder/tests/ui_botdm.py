@@ -5,7 +5,7 @@ SHARED ladder, a REGISTERED player.
 
 Starts server/test/serve.mjs with its stand-in model and every event allowed to start a whisper (KL_FAKE_AI=1
 DM_CHANCE=1) on port KL_SVC_PORT (default 18803), the app on a free port with its own temp save, then:
-  - the chat page: the Smart replies box is ticked on a new save and the words say whispers go to the KuroLadder service;
+  - the chat page: Smart replies default to off for a friend and on for the owner, and whispers go to the Dawnbreak service;
   - two real ranked games for the app's account on the service start a whisper from the bot of the second;
   - the app's own /ping brings it: the Chat badge, the thread, the line; you answer and the bot answers (smart reply);
   - the box switched off and on again (the toast's words, the page's words, kept after a reload).
@@ -75,12 +75,19 @@ try:
     token = json.loads(con.execute("SELECT value FROM meta WHERE key='net'").fetchone()[0])["token"]
     con.close()
     pid = int(token.split(".")[0])
+    check(get("sc2_social").get("smart") is False, "smart replies off by default on a friend's copy")
+    with open(os.path.join(root, "dev.json"), "w") as f:
+        json.dump({"admin_key": "test"}, f)
     v = get("sc2_social")
-    check(v.get("smart") is True, "smart replies on by default (a new save)")
+    check(v.get("smart") is True, "smart replies on by default on the owner's copy")
     json.dumps(v, allow_nan=False)
 
     # two real ranked games for this account on the service
-    me = lambda path, body: http(SVC + path, body, {"authorization": "Bearer " + token})
+    # Use serve.mjs's second test license for the helper, leaving the app's device slot alone.
+    helper = http(SVC + "/license/activate", dict(key="KURO-TEST-TEST-TEST-TWO", fingerprint="qahelperdevice0001"))
+    headers = {"authorization": "Bearer " + token, "X-Kuro-License": helper["key"],
+               "X-Kuro-Device": helper["fingerprint"], "X-Kuro-Session": helper["session"]}
+    me = lambda path, body: http(SVC + path, body, headers)
     bot = None
     for outcome in ("win", "loss"):
         q = wait(lambda: (lambda q: q if q.get("bot") else None)(me("/queue", dict(mode="ranked", race="zerg"))), 60, 2)
@@ -111,11 +118,12 @@ try:
         pg.goto(base + "#/chat/" + ch); pg.wait_for_timeout(2500)
         txt = pg.inner_text("#page")
         check(text in txt and bot["name"] in txt, "the thread shows %s's whisper" % bot["name"])
-        check("sent to the KuroLadder service, where a text model writes the bot's reply" in txt and "Nothing you type leaves this PC" not in txt,
-              "the page says whispers go to the KuroLadder service")
+        check("sent to the Dawnbreak service, where a text model writes the bot's reply" in txt and "Nothing you type leaves this PC" not in txt,
+              "the page says whispers go to the Dawnbreak service")
         check(pg.is_checked("#csmart"), "the Smart replies box is ticked")
         tip = pg.get_attribute("#csmart >> xpath=..", "title")
-        check(tip and tip.startswith("On (the default)"), "its tooltip says it is on by default")
+        check(tip and tip.startswith("On (the default)") and "sent to the Dawnbreak service" in tip,
+              "the owner tooltip identifies the default and where whispers are sent")
         bg = pg.evaluate("getComputedStyle(document.body).backgroundColor")
         check(sum(int(x) for x in bg[bg.index("(") + 1:bg.index(")")].split(",")[:3]) < 120, "dark page: " + bg)
         shot("whisper_arrived")
@@ -135,7 +143,7 @@ try:
         shot("smart_off")
         pg.click("#csmart"); pg.wait_for_timeout(600)
         t = pg.evaluate("(() => { const e = document.querySelector('#toast, .toast'); return e ? e.textContent : '' })()")
-        check("sent to the KuroLadder service" in t, "switching on says where they go: %r" % t)
+        check("sent to the Dawnbreak service" in t, "switching on says where they go: %r" % t)
         check(get("sc2_social").get("smart") is True, "on again")
         pg.goto(base + "#/chat/general"); pg.wait_for_timeout(1500); shot("chat_general")
         br.close()

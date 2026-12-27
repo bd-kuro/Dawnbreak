@@ -53,4 +53,4 @@ jobs:
         run: |
           $exe = Get-ChildItem installer/Output -Filter *.exe | Select-Object -First 1
           $ver = $exe.BaseName -replace '^KuroAIRanked-Setup-', ''
-          gh release create "v$ver" $exe.FullName "$($exe.FullName).sha256" --repo ${{ github.repository }} --target ${{ github.sha }} --title "Kuro's AI Ranked System $ver" --notes-file installer/RELEASE_NOTES.md
+          gh release create "v$ver" $exe.FullName "$($exe.FullName).sha256" --repo ${{ github.repository }} --target ${{ github.sha }} --title "Dawnbreak $ver" --notes-file installer/RELEASE_NOTES.md

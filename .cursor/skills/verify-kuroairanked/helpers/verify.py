@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive KuroAIRanked verification: launch an isolated local stack, doctor it, drive mapped features, keep evidence, clean up by PID."""
+"""Drive Dawnbreak verification: launch an isolated local stack, doctor it, drive mapped features, keep evidence, clean up by PID."""
 from __future__ import annotations
 
 import json
@@ -22,7 +22,7 @@ FAKE_RUNNER = REPO / "qa" / "fake_runner.py"
 TEST_LICENSE = "KURO-TEST-TEST-TEST-TEST"
 DEAD = "http://127.0.0.1:9"
 LIVE_WORKER = "https://kuroairanked.bd-enryu.workers.dev"
-LIVE_PAGES = "https://kuroairanked.pages.dev"
+LIVE_PAGES = "https://dawnbreak.pages.dev"
 DEFAULT_EVIDENCE_ROOT = Path("/tmp/verify-kuroairanked")
 
 
@@ -233,7 +233,7 @@ def cmd_doctor() -> int:
         with urllib.request.urlopen(req, timeout=20) as r:
             pages = r.read().decode("utf-8", "replace")
         live["pages_status"] = r.status
-        check("live pages title", "KuroAIRanked" in pages and 'id="ranks"' in pages, "kuroairanked.pages.dev")
+        check("live pages title", "Dawnbreak" in pages and 'id="ranks"' in pages, "dawnbreak.pages.dev")
     except Exception as e:
         check("live pages", False, str(e))
 
@@ -243,7 +243,7 @@ def cmd_doctor() -> int:
         "Git checkout has no maps/*.SC2Map; core.scan_maps falls back to PersephoneLE, PylonLE, TorchesLE.",
         "This checkout reports app version from the local engine; Pages advertises a newer marketing version.",
         "Drive uses the HTML window (python -m kuroladder --no-window). The shipping Windows entry is python -m kuroladder.qt.",
-        "Pages source is site/ (check it with qa/t_site.py); live Pages checks are read-only against kuroairanked.pages.dev.",
+        "Pages source is site/ (check it with qa/t_site.py); live Pages checks are read-only against dawnbreak.pages.dev.",
         "Live Worker checks are GET-only. No production writes, deploys, or secret changes.",
         "License uses the local test key granted by serve.mjs, not a Ko-fi production license.",
     ]

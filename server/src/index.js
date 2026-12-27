@@ -1,4 +1,4 @@
-// KuroLadder shared ladder service (Cloudflare Worker + D1).
+// Dawnbreak shared ladder service (Cloudflare Worker + D1).
 //
 // One world for everyone: 1000 bots play each other in real time (a simulated game lasts as long
 // as a real one), players register and report their own games against bots, and everybody sees the
@@ -1619,7 +1619,7 @@ async function relay(env, ctx, playerIds, text) {
       AND p.webhook NOT IN (SELECT webhook FROM players WHERE id IN (SELECT value FROM json_each(?1)))`, ids);
   const send = Promise.allSettled(rows.slice(0, 8).map((r) => fetch((env.HOOK_BASE || "") + (env.HOOK_BASE ? encodeURIComponent(r.w) : r.w), {
     method: "POST", headers: { "content-type": "application/json", "user-agent": "KuroLadder" },
-    body: JSON.stringify({ content: text, username: "Kuro's AI Ranked System", allowed_mentions: { parse: [] } }) })));
+    body: JSON.stringify({ content: text, username: "Dawnbreak", allowed_mentions: { parse: [] } }) })));
   if (ctx && ctx.waitUntil) ctx.waitUntil(send); else await send;
   return rows.length;
 }
@@ -1750,7 +1750,7 @@ export default {
     const now = Date.now() / 1000;
     try {
       if (req.method === "GET") {
-        if (path === "/") return json({ name: "Kuro's AI Ranked System shared ladder", version: VERSION });
+        if (path === "/") return json({ name: "Dawnbreak shared ladder", version: VERSION });
         if (path === "/health") {
           const m = await getMeta(env, ["sim_time", "season_key", "season_no", "created", "state", "usage"], now);
           const st = safeParse(m.state);

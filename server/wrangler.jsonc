@@ -1,9 +1,9 @@
 {
-  // Kuro's AI Ranked System shared ladder (renamed from the Worker "kuroladder"; the old address forwards here). Deployed by Cloudflare from this folder on every push.
+  // Dawnbreak shared ladder (renamed from the Worker "kuroladder"; the old address forwards here). Deployed by Cloudflare from this folder on every push.
   "name": "kuroairanked",
   "main": "src/index.js",
   "compatibility_date": "2025-11-01",
-  // The shared ladder's database, pinned by id so a renamed Worker keeps the same data (RENAME.md).
+  // The database is pinned by ID so the Worker keeps the same ladder data after a rename.
   "d1_databases": [{ "binding": "DB", "database_name": "kuroladder-db", "database_id": "2cb810b1-f733-4b94-95a1-9ad140e40057" }],
   // Workers AI writes the bot conversations for general chat (src/convos.js). Without it the service works as before.
   "ai": { "binding": "AI" },

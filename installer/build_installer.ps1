@@ -1,5 +1,5 @@
 ﻿<#
-Builds the Windows installer for Kuro's AI Ranked System (KuroAIRanked-Setup-<version>.exe).
+Builds the Windows installer for Dawnbreak (KuroAIRanked-Setup-<version>.exe).
 
 Usually run by GitHub Actions (.github/workflows/installer.yml) on a Windows runner. To run it on a PC you need:
   1. Inno Setup 6.6 or newer:        winget install JRSoftware.InnoSetup

@@ -1,5 +1,6 @@
 """Play, the match flow, Settings, onboarding, the post-game moments and the friends bar, driven against a real engine
 (qa/common.App in 'friend' mode: private ladder,  the QA fake runner stands in for StarCraft II)."""
+import json
 import os
 import sys
 import time
@@ -77,11 +78,28 @@ def win(eng):
     w.close()
 
 
+def test_renamed_sidebar_section_stays_collapsed(tmp_path):
+    from kuroladder import brand
+    from kuroladder.qt.api import Api
+    from kuroladder.qt.shell import MainWindow
+
+    prefs = tmp_path / "window.json"
+    prefs.write_text('{"nav_shut": ["StarCraft II", "Kuro AI Ranked"]}')
+    w = MainWindow(Api("http://fake"), data_dir=str(tmp_path))
+    try:
+        assert w.rail.shut == {"StarCraft II", brand.SHORT}
+        assert json.loads(prefs.read_text())["nav_shut"] == sorted(w.rail.shut)
+        w.rail.fold(brand.SHORT)
+        assert json.loads(prefs.read_text())["nav_shut"] == ["StarCraft II"]
+    finally:
+        w.close()
+
+
 def test_onboarding_on_any_page(eng, win):
     win.go("ladder")
     settle(win)
     m = until(lambda: getattr(win, "_modal", None) is not None and win._modal.isVisible() and win._modal, what="onboarding")
-    assert has_text(m, "Welcome to Kuro's AI Ranked System")
+    assert has_text(m, "Welcome to Dawnbreak")
     m.findChild(QLineEdit, "oname").setText("Kuro")
     button(m, "Protoss").click()
     button(m, "Europe").click()
@@ -254,7 +272,7 @@ def test_update_banner(eng, win):
     win.update_info = dict(available=True, latest="9.9.9", current="1.9.15", notes="- Faster\n- Better")
     win.go("play")
     settle(win)
-    assert has_text(win, "Kuro's AI Ranked System 9.9.9 is out")
+    assert has_text(win, "Dawnbreak 9.9.9 is out")
     b = button(win.page, name="doupdate")
     b.click()
     until(lambda: win.toaster.isVisible() and b.isEnabled(), 20, "update error toast")    # nothing to install here

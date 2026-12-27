@@ -156,14 +156,7 @@ class Logo(QWidget):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        p.fillRect(QRectF(0, 16, 6, 70), QColor(C["red"]))
-        f = font(22, display=True)
-        p.setFont(f)
-        y = 38
-        for i, line in enumerate(brand.LOGO):
-            p.setPen(QColor(C["red2"] if i == 1 else C["text"]))
-            p.drawText(QPointF(22, y), line)
-            y += 23
+        theme.draw_logo(p, QRectF(0, 16, 6, 70), left=22, size=22, spacing=23)
 
 
 class Rail(QFrame):
@@ -192,6 +185,10 @@ class Rail(QFrame):
         self.foot.setStyleSheet(f"color:{C['mute']}; font-size:13px;")
         lay.addWidget(self.foot)
         self.shut = set(win.prefs.get("nav_shut", []))
+        if "Kuro AI Ranked" in self.shut:
+            self.shut.remove("Kuro AI Ranked")
+            self.shut.add(brand.SHORT)
+            self._save_shut()
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -283,10 +280,13 @@ class Rail(QFrame):
             return st["clan"]["alerts"]
         return ""
 
-    def fold(self, sec):
-        self.shut ^= {sec}
+    def _save_shut(self):
         self.win.prefs["nav_shut"] = sorted(self.shut)
         self.win.save_prefs()
+
+    def fold(self, sec):
+        self.shut ^= {sec}
+        self._save_shut()
         self.draw()
 
 

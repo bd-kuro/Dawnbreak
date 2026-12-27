@@ -2,9 +2,9 @@
 
 ## Sub-features
 
-- Live document title `KuroAIRanked — StarCraft II AI Ranked Ladder`.
+- Live document title `Dawnbreak — StarCraft II AI Ranked Ladder`.
 - Skip link `a.skip` to `#main`.
-- Brand link `a.brand[aria-label="KuroAIRanked home"]`.
+- Brand link `a.brand[aria-label="Dawnbreak home"]`.
 - Section nav `nav.nav-links[aria-label="Sections"]` with `#opponents`, `#ranks`, `#tournaments`, `#app`, `#discord`, `#faq`. Up to 1000 px wide it sits behind `.menu-btn`.
 - Rank filters `#filters[aria-label="Filter emblems by league"]` and chips `button[data-league]`.
 - Detail pane `#rank-detail`, `#rd-name`, `#rd-note`, and the emblems in `#rank-grid`.
@@ -12,7 +12,7 @@
 
 ## How to get to it (user POV)
 
-Open `https://kuroairanked.pages.dev`. Use the menu to jump between sections, and the rank picker to see each league's emblems and MMR lines.
+Open `https://dawnbreak.pages.dev`. Use the menu to jump between sections, and the rank picker to see each league's emblems and MMR lines.
 
 ## Driving it with Playwright
 

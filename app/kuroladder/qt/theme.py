@@ -1,7 +1,9 @@
 """Colours, fonts and the Qt style sheet. Same palette as the old web style (web/style.css) so the app keeps its look."""
 import os
 
-from PySide6.QtGui import QColor, QFont, QFontDatabase
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetrics
+
+from .. import brand
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -58,6 +60,25 @@ def font(size=15, weight=500, display=False):
         f.setWeight(QFont.Weight(weight))
     f.setHintingPreference(QFont.PreferNoHinting)
     return f
+
+
+def draw_logo(p, bar, left, size, spacing):
+    """Fit the wordmark between equal margins and center its capitals on the red bar."""
+    f = font(size, display=True)
+    metrics = QFontMetrics(f)
+    available = p.viewport().width() - 2 * left
+    while size > 1 and any(metrics.horizontalAdvance(line) > available for line in brand.LOGO):
+        size -= 1
+        f.setPixelSize(size)
+        metrics = QFontMetrics(f)
+
+    p.fillRect(bar, QColor(C["red"]))
+    p.setFont(f)
+    y = bar.center().y() + (metrics.capHeight() - spacing * (len(brand.LOGO) - 1)) / 2
+    for i, line in enumerate(brand.LOGO):
+        p.setPen(QColor(C["red2"] if i == 1 else C["text"]))
+        p.drawText(left, round(y), line)
+        y += spacing
 
 
 def app_font():

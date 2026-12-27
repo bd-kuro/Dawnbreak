@@ -1,10 +1,10 @@
-# KuroAIRanked
+# Dawnbreak
 
-KuroAIRanked is a local StarCraft II ranked ladder. You play real games in your own StarCraft II client against bots whose speed, scouting, and decision timing are tuned to a chosen MMR. A private ladder of about 1,000 simulated opponents keeps moving while the app is open: placements, leagues, match history, cups, and a pro circuit.
+Dawnbreak is a local StarCraft II ranked ladder. You play real games in your own StarCraft II client against bots whose speed, scouting, and decision timing are tuned to a chosen MMR. A private ladder of about 1,000 simulated opponents keeps moving while the app is open: placements, leagues, match history, cups, and a pro circuit.
 
-The product name in the window is **Kuro's AI Ranked System**. The Python package is still `kuroladder`.
+Dawnbreak is a Black Dawn product. The Python package is still `kuroladder`.
 
-**Start with [STATUS.md](STATUS.md)**: what is live, what is not, and the plan. [NOT_REQUESTED.md](NOT_REQUESTED.md) lists the changes that Will did not ask for.
+**Start with [STATUS.md](STATUS.md)** for project status, production rules, and app release steps.
 
 This repository is the application source. A Windows install also needs StarCraft II, the bundled Python runtime, and the map pool. Those runtime pieces are not stored here.
 
@@ -18,7 +18,7 @@ This repository is the application source. A Windows install also needs StarCraf
 | `app/kuroladder/packs.py` | Loads optional local bot packs into the bot/tier registry |
 | `packs/` | Default pack directory. Empty except for the contract README |
 | `server/` | Optional shared-ladder Cloudflare Worker and D1 database |
-| `site/` | The website, https://kuroairanked.pages.dev. Plain HTML, CSS and JavaScript with no build step |
+| `site/` | The website, https://dawnbreak.pages.dev. Plain HTML, CSS and JavaScript with no build step |
 | `qa/` | Local end-to-end suite. Uses `qa/fake_runner.py` instead of StarCraft II |
 
 On start, `python -m kuroladder` serves the engine API. The shipping Windows build opens the Qt window (`python -m kuroladder.qt`). `--no-window` keeps the API only.
@@ -158,7 +158,7 @@ The shared ladder is a separate online mode. Player routes on that Worker still 
 Edit the files in `site/`, then publish them with a Cloudflare login that owns the Pages project:
 
 ```bash
-npx wrangler pages deploy site --project-name kuroairanked
+npx wrangler pages deploy site --project-name dawnbreak
 ```
 
 The rank emblems are the app's own pictures (`app/kuroladder/qt/assets/ranks/`), made smaller. If they change there, run `python3 qa/t_site.py --emblems` to remake `site/img/ranks/`.
@@ -171,4 +171,4 @@ The rank emblems are the app's own pictures (`app/kuroladder/qt/assets/ranks/`),
 
 Save data stays on the machine. On Windows the live folder is `%LOCALAPPDATA%\KuroAIRanked`.
 
-KuroAIRanked is a fan project and is not affiliated with Blizzard Entertainment.
+Dawnbreak is a fan project and is not affiliated with Blizzard Entertainment.

@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- `GET /` → `{"name":"Kuro's AI Ranked System shared ladder","version":1}`.
+- `GET /` → `{"name":"Dawnbreak shared ladder","version":1}`.
 - `GET /health` → `ok`, `behind_minutes`, `season`, `online`, `in_game`, `usage`.
 - `GET /ladder` → `{at, total, rows}` with rows `[id, name, clan, country, race, mmr, s_wins, s_losses, streak, region]`.
 - `GET /profile?id=6666` → `who.name` `Lucifer Morningstar`.

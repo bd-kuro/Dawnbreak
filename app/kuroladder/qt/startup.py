@@ -4,7 +4,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QWidget, QApplication
 
 from .. import brand
-from .theme import C, font
+from .theme import C, draw_logo, font
 
 
 class Splash(QWidget):
@@ -40,13 +40,7 @@ class Splash(QWidget):
         p.fillRect(self.rect(), QColor(C["night"]))
         p.setPen(QColor(C["line2"]))
         p.drawRect(self.rect().adjusted(0, 0, -1, -1))
-        p.fillRect(QRectF(0, 34, 6, 82), QColor(C["red"]))
-        p.setFont(font(26, display=True))
-        y = 58
-        for i, line in enumerate(brand.LOGO):
-            p.setPen(QColor(C["red2"] if i == 1 else C["text"]))
-            p.drawText(28, y, line)
-            y += 28
+        draw_logo(p, QRectF(0, 34, 6, 82), left=28, size=26, spacing=28)
         p.setFont(font(14))
         if self.err:
             p.setPen(QColor(C["loss"]))

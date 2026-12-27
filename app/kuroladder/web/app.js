@@ -1,5 +1,5 @@
 "use strict";
-/* KuroLadder front end. Plain JavaScript, no libraries, works offline. */
+/* Dawnbreak front end. Plain JavaScript, no libraries, works offline. */
 
 const $ = (s, el) => (el || document).querySelector(s);
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -16,7 +16,7 @@ const leagueLines = () => { const l = S.state && S.state.lines && S.state.lines.
 async function api(name, body) {
   const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   let r;
-  try { r = await fetch("/api/" + name, opt); } catch (e) { throw new Error("The app is not responding. Close this window and start KuroLadder again."); }
+  try { r = await fetch("/api/" + name, opt); } catch (e) { throw new Error("The app is not responding. Close this window and start Dawnbreak again."); }
   const j = await r.json().catch(() => ({ error: "Bad answer from the app." }));
   if (!r.ok || j.error) throw new Error(j.error || "Request failed.");
   return j;
@@ -55,15 +55,30 @@ const pname = (r) => `${r.clan ? `<span class="clan">&lt;${esc(r.clan)}&gt;</spa
 
 /* ---------------------------------------------------------------- navigation */
 // one section per game, then the things that belong to the app as a whole
+const APP_SECTION = "Dawnbreak";
 const NAV = [["", "StarCraft II"], ["play", "Play"], ["ladder", "Ladder"], ["chat", "Chat"], ["friends", "Friends"], ["matches", "Matches"], ["stats", "Stats"], ["learn", "Learn"], ["events", "Tournaments"], ["orgs", "Orgs"], ["clans", "Clans"], ["profile/0", "Profile"],
-  ["", "KuroLadder"], ["scene", "Scene"], ["inbox", "Inbox"], ["settings", "Settings"], ["dev", "Dev tools"]];
+  ["", APP_SECTION], ["scene", "Scene"], ["inbox", "Inbox"], ["settings", "Settings"], ["dev", "Dev tools"]];
 const NAV_ALSO = { match: "matches", event: "events", bfriends: "chat", clan: "clans" };
 // each game's section of the menu can be folded away; the choice is remembered on this PC
-function navShut() { if (S.navShut) return S.navShut; try { return JSON.parse(localStorage.getItem("kl_nav_shut") || "{}") || {}; } catch (e) { return {}; } }
+function saveNavShut(shut) {
+  try { localStorage.setItem("kl_nav_shut", JSON.stringify(shut)); } catch (err) { S.navShut = shut; }
+}
+function navShut() {
+  if (S.navShut) return S.navShut;
+  try {
+    const shut = JSON.parse(localStorage.getItem("kl_nav_shut") || "{}") || {};
+    if ("KuroLadder" in shut) {
+      if (!(APP_SECTION in shut)) shut[APP_SECTION] = shut.KuroLadder;
+      delete shut.KuroLadder;
+      saveNavShut(shut);
+    }
+    return shut;
+  } catch (e) { return {}; }
+}
 document.addEventListener("click", (e) => {
   const h = e.target.closest && e.target.closest("#nav .navh"); if (!h) return;
   const shut = navShut(); const k = h.dataset.sec; if (shut[k]) delete shut[k]; else shut[k] = 1;
-  try { localStorage.setItem("kl_nav_shut", JSON.stringify(shut)); } catch (err) { S.navShut = shut; }
+  saveNavShut(shut);
   drawRail();
 });
 function drawRail() {
@@ -342,14 +357,14 @@ async function pagePlay() {
   if (c && ["found", "launching", "playing"].includes(c.phase)) startFlow(c);
   let banners = updateBanner();
   // copies that took the 2.0 update in place still have no native window: point them at the installer
-  if (st.native === false) banners += `<div class="banner violet"><span><b>KuroLadder is now Kuro's AI Ranked System</b>, a real Windows app with its own window. Install it once to switch: your ladder, friends and settings come with you.</span><button class="btn red" onclick="window.open('https://github.com/bd-kuro/KuroAIRanked/releases/tag/v2.0.0', '_blank')">Get the installer</button></div>`;
+  if (st.native === false) banners += `<div class="banner violet"><span><b>Dawnbreak now has its own Windows app.</b> Install it once to switch: your ladder, friends and settings come with you.</span><button class="btn red" onclick="window.open('https://github.com/bd-kuro/Dawnbreak/releases/tag/v2.0.0', '_blank')">Get the installer</button></div>`;
   const sh = st.shared || {};
   const nf = null;
   if (sh.on && !sh.ok) banners += `<div class="banner">The shared ladder can't be reached right now${sh.error ? ": " + esc(sh.error) : "."} Ranked games can't start until it is back. <button class="btn" onclick="location.reload()">Try again</button></div>`;
   if (sh.on && sh.pending) banners += `<div class="banner violet">Your last result has not reached the shared ladder yet. It is being sent again automatically.</div>`;
   if (sh.on && sh.notice) banners += `<div class="banner">${esc(sh.notice)} <button class="btn" id="noticeok">OK</button></div>`;
   if (!st.sc2.found) banners += `<div class="banner">StarCraft II was not found on this PC. <button class="btn" onclick="go('settings')">Open settings</button></div>`;
-  if (st.sc2.maps < 3) banners += `<div class="banner">Map files are missing from the app's maps folder (${st.sc2.maps} found). Install Kuro's AI Ranked System again.</div>`;
+  if (st.sc2.maps < 3) banners += `<div class="banner">Map files are missing from the app's maps folder (${st.sc2.maps} found). Install Dawnbreak again.</div>`;
   if (c && c.phase === "review") banners += `<div class="banner violet"><span>Your StarCraft II window from the last game is still open, so you can look around. It closes when you start the next game.</span><button class="btn" id="closesc2">Close it now</button>${c.result_id ? `<button class="btn" onclick="go('match/${c.result_id}')">Score screen</button>` : ""}</div>`;
   if (c && c.phase === "done" && c.error) banners += `<div class="banner">${esc(c.error)} <button class="btn" id="dismiss">OK</button></div>`;
   if (st.event && st.event.waiting) banners += `<div class="banner violet"><span><b>${esc(st.event.name)}</b>, ${esc(st.event.round)}: you play <b>${esc(st.event.opponent)}</b>${st.event.bo > 1 ? ` (best of ${st.event.bo}, ${st.event.score[0]}–${st.event.score[1]})` : ""}.</span><button class="btn red" id="playevent">Play this match</button><button class="btn" onclick="go('event/${st.event.id}')">Bracket</button></div>`;
@@ -417,7 +432,7 @@ function matchRow(m) {
 function updateBanner() {
   const u = S.update; if (!u || !u.available) return "";
   const notes = (u.notes || "").split("\n").filter((l) => l.trim()).slice(0, 4).map((l) => esc(l.replace(/^[-*#\s]+/, ""))).join(" · ");
-  return `<div class="banner violet"><span><b>KuroLadder ${esc(u.latest)} is out</b> (you have ${esc(u.current)}).${notes ? " " + notes : ""}</span><button class="btn red" id="doupdate">Update now</button></div>`;
+  return `<div class="banner violet"><span><b>Dawnbreak ${esc(u.latest)} is out</b> (you have ${esc(u.current)}).${notes ? " " + notes : ""}</span><button class="btn red" id="doupdate">Update now</button></div>`;
 }
 function wireUpdate() {
   const b = $("#doupdate"); if (!b) return;
@@ -425,12 +440,12 @@ function wireUpdate() {
     b.disabled = true; b.textContent = "Updating...";
     try {
       const want = S.update.latest; await api("update_apply", {});
-      toast("Update installed. Restarting KuroLadder...");
+      toast("Update installed. Restarting Dawnbreak...");
       for (let i = 0; i < 60; i++) {
         await new Promise((r) => setTimeout(r, 1000));
         try { const p = await fetch("/api/ping").then((r) => r.json()); if (p.version === want) { location.reload(); return; } } catch (e) { /* restarting */ }
       }
-      toast("The app did not come back by itself. Close this window and start KuroLadder again.");
+      toast("The app did not come back by itself. Close this window and start Dawnbreak again.");
     } catch (e) { toast(e.message); b.disabled = false; b.textContent = "Update now"; }
   };
 }
@@ -810,7 +825,7 @@ async function pageFriends() {
     $("#page").innerHTML = `<h1>Friends</h1>${sharedBox || `<div class="panel"><p class="muted" style="margin:0">Finish joining the shared ladder to get your friend code.</p></div>`}
       <div class="grid g2"><div class="panel"><h2>Ranked games against a friend</h2>
           <p class="muted" style="margin:0 0 8px">Play a normal 1v1 custom game against a friend in StarCraft II (Battle.net, skins and all). StarCraft II saves the replay for both of you. Each of your apps finds it and reports it, and once both have, the shared ladder rates it for both players like any ranked game.</p>
-          <p class="muted small" style="margin:0">You must be friends here (friend codes), and both of you need KuroLadder open at some point within two days of the game. If you disagree about who won, the game is not counted.</p>
+          <p class="muted small" style="margin:0">You must be friends here (friend codes), and both of you need Dawnbreak open at some point within two days of the game. If you disagree about who won, the game is not counted.</p>
           ${(d.waiting || []).length ? `<h3 class="mt">Waiting for your friend's app</h3>${d.waiting.map((w) => `<div class="row spread small"><span>vs <b>${esc(w.opp)}</b> on ${esc(w.map)}</span><span class="dim">${ago(w.ts)}</span></div>`).join("")}` : ""}
           <div class="row mt"><button class="btn" id="fscan">Look for new replays now</button></div>
           ${d.folder_found ? "" : `<p class="loss small mt8">Your StarCraft II replay folder was not found on this PC, so friend games can't be picked up here.</p>`}</div>
@@ -823,13 +838,13 @@ async function pageFriends() {
     }
     return;
   }
-  $("#page").innerHTML = `<h1>Friends</h1>${sharedBox}<p class="sub">Play your friends in normal StarCraft II (a Battle.net custom game works, skins and all). StarCraft II saves the replay by itself, and KuroLadder picks it up within a minute. Friend games are ranked: they move your ladder MMR and league exactly like a ladder game.</p>
+  $("#page").innerHTML = `<h1>Friends</h1>${sharedBox}<p class="sub">Play your friends in normal StarCraft II (a Battle.net custom game works, skins and all). StarCraft II saves the replay by itself, and Dawnbreak picks it up within a minute. Friend games are ranked: they move your ladder MMR and league exactly like a ladder game.</p>
     ${d.folder_found ? "" : `<div class="banner">Your StarCraft II replay folder was not found, so friend games can't be picked up on this PC.</div>`}
     <div class="grid g2"><div class="panel" style="padding:14px 8px 6px"><div class="row spread" style="padding:0 12px"><h2>Your friends</h2><span class="muted small">You: <b class="lg-${d.my_league_key}">${d.my_rating == null ? "Unranked" : d.my_rating + " MMR"}</b></span></div>
         ${rows ? `<table><thead><tr><th></th><th>Name</th><th>League</th><th class="r">Their MMR</th><th class="r">You vs them</th><th class="r">Win rate</th><th class="r">Last game</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="empty">Add a friend to start. Past replays against them count too.</div>`}</div>
       <div class="panel"><h2>Add a friend</h2>
         <label class="field">Their StarCraft II name, exactly as it shows in game<input type="text" id="fname" maxlength="24" placeholder="Nightheart"></label>
-        <label class="field">Their KuroLadder MMR, if they have told you<input type="number" id="fmmr" min="800" max="7500" step="10" placeholder="e.g. 2950" style="width:150px"></label>
+        <label class="field">Their Dawnbreak MMR, if they have told you<input type="number" id="fmmr" min="800" max="7500" step="10" placeholder="e.g. 2950" style="width:150px"></label>
         <label class="field">Otherwise, roughly what league are they?<select id="fleague">${[["unsure", "About my level"], ["bronze", "Bronze"], ["silver", "Silver"], ["gold", "Gold"], ["platinum", "Platinum"], ["diamond", "Diamond"], ["masters", "Masters+"]].map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
         <div class="row wrap"><button class="btn red" id="fadd">Add friend</button><button class="btn" id="fscan">Look for new replays now</button></div>
         <p class="small muted mt8">${scan} Only 1v1 games between you and one friend count, and only games played after you add them are rated (older ones show as history).</p>
@@ -837,7 +852,7 @@ async function pageFriends() {
     <div class="panel mt"><h2>Friend games</h2>${games}</div>`;
   $("#fadd").onclick = async () => { try { $("#fadd").disabled = true; await api("friend_add", { name: $("#fname").value, league: $("#fmmr").value || $("#fleague").value }); toast("Added. Went through your old replays too."); } catch (e) { toast(e.message); } pageFriends(); };
   $("#fscan").onclick = async () => { try { await api("friend_scan", {}); } catch (e) { toast(e.message); } pageFriends(); };
-  $("#page").onclick = async (e) => { const mid = e.target.dataset.mmr; if (mid) { const v = prompt("Their current KuroLadder MMR:"); if (v && +v) { await api("friend_mmr", { id: +mid, mmr: +v }); pageFriends(); } return; }
+  $("#page").onclick = async (e) => { const mid = e.target.dataset.mmr; if (mid) { const v = prompt("Their current Dawnbreak MMR:"); if (v && +v) { await api("friend_mmr", { id: +mid, mmr: +v }); pageFriends(); } return; }
     const id = e.target.dataset.rm; if (id && confirm("Remove this friend? Games already counted stay in your history.")) { await api("friend_remove", { id: +id }); pageFriends(); } };
 }
 
@@ -922,7 +937,7 @@ async function pageSettings() {
   if (!S.maps) S.maps = (await api("maps")).maps;          // (a map was ticked while this page was loading)
   const tg = (k, title, text) => `<label class="toggle"><input type="checkbox" data-k="${k}" ${s[k] ? "checked" : ""}><div><b>${title}</b><span>${text}</span></div></label>`;
   const u = S.update || {};
-  $("#page").innerHTML = `<h1>Settings</h1><p class="sub">KuroLadder ${esc(u.current || st.version)}. ${u.available ? "" : u.latest ? "You have the newest version." : "Could not check for updates (offline?)."} <a class="link" id="chk">Check for updates</a></p>${updateBanner()}
+  $("#page").innerHTML = `<h1>Settings</h1><p class="sub">Dawnbreak ${esc(u.current || st.version)}. ${u.available ? "" : u.latest ? "You have the newest version." : "Could not check for updates (offline?)."} <a class="link" id="chk">Check for updates</a></p>${updateBanner()}
     <div class="panel mb" style="border-color:var(--violet)"><div class="row spread wrap"><div style="flex:1;min-width:300px"><h2>${st.shared.on ? "You are on the shared ladder" : "Shared ladder (play on one ladder with friends)"}</h2>
         <p class="muted small" style="margin:0">${st.shared.on ? `Bots, standings and friends come from the online ladder${st.shared.code ? `. Your friend code is <b class="num" style="color:var(--violet2);letter-spacing:2px">${esc(st.shared.code)}</b>` : ""}. ${st.shared.humans} real player${st.shared.humans === 1 ? "" : "s"} so far. Your private ladder is saved separately and waits for you.`
           : "Everyone who turns this on plays the same 1,500 bots on one ladder, sees the same standings, and can add each other with friend codes to see rank, live games and profiles. Needs internet. Your private ladder keeps its own save, so you can switch back any time."}</p></div>
@@ -945,12 +960,12 @@ async function pageSettings() {
         ${tg("mute_bot", "Mute the opponent's hidden game window", "The bot runs in a second, small StarCraft II window behind yours.")}
         ${tg("confine_cursor", "Keep the mouse inside the game", "Fullscreen and windowed fullscreen only. The mouse is held in your game while it has focus, and let go the moment you alt-tab out.")}
         ${tg("search_feel", "Short search before a match", "A few seconds of searching, like a real queue.")}
-        ${tg("discord", "Show KuroLadder on Discord", "Rich Presence: your league and who you are playing.")}</div></div>
+        ${tg("discord", "Show Dawnbreak on Discord", "Rich Presence: your league and who you are playing.")}</div></div>
     <div class="grid g2e mt"><div class="panel"><h2>App window</h2>
         <label class="field">Open the app window with<select id="browser">${[["auto", "Automatic (Brave, then Chrome, then Edge)"], ["brave", "Brave"], ["chrome", "Chrome"], ["edge", "Microsoft Edge"]].map(([k, n]) => `<option value="${k}" ${s.browser === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-        <p class="small muted">KuroLadder draws its window with a browser you already have, in app mode: no tabs, no address bar, its own separate profile. Takes effect the next time you start the app.</p>
-        <div class="row wrap"><button class="btn" id="shortcut">Put a KuroLadder shortcut on the desktop</button></div>
-        <p class="small muted mt8">The shortcut has the KuroLadder icon. Pin that shortcut (right-click it, Pin to taskbar or Pin to Start) instead of pinning the open window.</p></div>
+        <p class="small muted">Dawnbreak draws its window with a browser you already have, in app mode: no tabs, no address bar, its own separate profile. Takes effect the next time you start the app.</p>
+        <div class="row wrap"><button class="btn" id="shortcut">Put a Dawnbreak shortcut on the desktop</button></div>
+        <p class="small muted mt8">The shortcut has the Dawnbreak icon. Pin that shortcut (right-click it, Pin to taskbar or Pin to Start) instead of pinning the open window.</p></div>
       <div class="panel"><h2>Discord channel</h2>
         <label class="field">Webhook link for the channel your results should post to<input type="text" id="webhook" placeholder="https://discord.com/api/webhooks/..." value="${esc(s.discord_webhook)}"></label>
         <p class="small muted">On the shared ladder your friends' ranked results post here too, with a short summary of each game.</p>
@@ -976,7 +991,7 @@ async function pageSettings() {
     $("#wsizebox").style.display = mode === "windowed" ? "" : "none";
     $("#gnote").textContent = mode === "fullscreen"
       ? "Higher is brighter. In true fullscreen the game applies gamma itself, so a value you save here is written into your StarCraft II settings and stays for normal games too."
-      : "Higher is brighter. StarCraft II ignores its own gamma in this mode, so KuroLadder brightens the monitor the game is on while the game is open and puts it back when the game closes. Other windows on that monitor look brighter too during the game.";
+      : "Higher is brighter. StarCraft II ignores its own gamma in this mode, so Dawnbreak brightens the monitor the game is on while the game is open and puts it back when the game closes. Other windows on that monitor look brighter too during the game.";
   };
   gnote();
   $("#gamma").oninput = gnote;
@@ -987,7 +1002,7 @@ async function pageSettings() {
   wireUpdate();
   $("#chk").onclick = async () => { S.update = await api("update_check", {}).catch(() => S.update); toast(S.update && S.update.available ? "Update found." : S.update && S.update.latest ? "You have the newest version." : "Could not reach GitHub."); pageSettings(); };
   $("#testgame").onclick = () => queue("test", {});
-  $("#browser").onchange = async (e) => { await api("settings", { browser: e.target.value }); S.state = null; toast("Saved. Close KuroLadder and start it again to switch."); };
+  $("#browser").onchange = async (e) => { await api("settings", { browser: e.target.value }); S.state = null; toast("Saved. Close Dawnbreak and start it again to switch."); };
   $("#shortcut").onclick = async () => { try { const r = await api("shortcut", { where: "desktop" }); toast("Shortcut created: " + r.path); } catch (e) { toast(e.message); } };
   $("#savehook").onclick = async () => { await api("settings", { discord_webhook: $("#webhook").value.trim(), share_results: $("#sharer").checked }); S.state = null; toast("Saved."); };
   $("#sharer").onchange = async (e) => { await api("settings", { share_results: e.target.checked }); S.state = null; };
@@ -1004,7 +1019,7 @@ function showOnboarding() {
     const head = shared ? `<h1>Join the shared ladder</h1><p class="muted">One ladder for you and your friends: the same 1,500 bots, the same standings, and you can see each other's rank and games. It has its own save, so your private ladder is untouched.</p>
       <label class="field">Your name on the shared ladder<input type="text" id="oname" maxlength="16" value="${esc(typed)}" placeholder="KuRo"></label>
       <p class="small muted" style="margin-top:-6px">Everyone on the shared ladder sees this name, and it can't be changed later.</p>`
-      : `<h1>Welcome to KuroLadder</h1><p class="muted">A private ranked ladder against 1,000 bots that play, tilt and type like people. Episode 1, Act 1 starts now and everybody is unranked.</p>
+      : `<h1>Welcome to Dawnbreak</h1><p class="muted">A private ranked ladder against 1,000 bots that play, tilt and type like people. Episode 1, Act 1 starts now and everybody is unranked.</p>
       <label class="field">Your name<input type="text" id="oname" maxlength="16" value="${esc(typed)}" placeholder="KuRo"></label>`;
     $("#modalbox").innerHTML = `${head}
       <label class="field">Your race<div class="seg" id="orace">${["terran", "zerg", "protoss", "random"].map((r) => `<button class="${race === r ? "on" : ""}" data-v="${r}">${cap(r)}</button>`).join("")}</div></label>
@@ -1121,7 +1136,7 @@ async function pageLearn(arg) {
     const refT = `<table><thead><tr><th></th><th class="r">Workers at 6:00</th><th class="r">Supply at 8:00</th><th class="r">Unspent at 6:00</th></tr></thead><tbody>
       <tr class="me"><td><b>You</b> <span class="muted small">(your last ${mine.games || 0} games, any race)</span></td><td class="r num"><b>${n(mine.wrk6)}</b></td><td class="r num"><b>${n(mine.sup8)}</b></td><td class="r num"><b>${n(mine.unspent)}</b><span class="dim small"> avg</span></td></tr>
       ${ref.map((r) => `<tr><td><span class="lg-${r.league}">${esc(r.label)}</span>${r.same_race ? "" : ` <span class="dim small">all races</span>`}</td><td class="r num">${n(r.wrk6)}</td><td class="r num">${n(r.sup8)}</td><td class="r num">${n(r.unsp6)}</td></tr>`).join("")}</tbody></table>`;
-    body = `<div class="panel mb"><h2>Your numbers next to real ${esc(R.name)} players</h2><p class="muted small">Medians from real ranked games at each league. These are the regular NA/EU leagues. KuroLadder's MMR comes only from results on its own ladder, so early in an episode a league here is easier to reach than the table suggests, and later on it can be harder. Where there weren't enough ${esc(R.name)} games to trust, the row uses every race together. Workers at 6:00 and supply at 8:00 are where most climbing comes from.</p>${refT}</div>`
+    body = `<div class="panel mb"><h2>Your numbers next to real ${esc(R.name)} players</h2><p class="muted small">Medians from real ranked games at each league. These are the regular NA/EU leagues. Dawnbreak's MMR comes only from results on its own ladder, so early in an episode a league here is easier to reach than the table suggests, and later on it can be harder. Where there weren't enough ${esc(R.name)} games to trust, the row uses every race together. Workers at 6:00 and supply at 8:00 are where most climbing comes from.</p>${refT}</div>`
       + C.climb.map((c) => { const here = c.league === myLeague || (myLeague === "grandmaster" && c.league === "masters");
         return `<div class="panel mb ${here ? "red" : ""}"><div class="row spread"><h2 style="margin:0"><span class="lg-${c.league}">${LNAME[c.league]}</span> <span class="dim">to</span> <span class="lg-${c.to}">${LNAME[c.to]}</span></h2>${here ? `<span class="badge red">You are here</span>` : ""}</div>
         <p class="muted mt8">${inlineMd(c.why)}</p>${md(c.fix.map((f) => "- " + f).join("\n"))}
@@ -1191,11 +1206,11 @@ async function pageChat(G, arg) {
   const chan = (k, label, n) => `<a class="chan ${G.channel === k ? "on" : ""}" href="#/${G.chat}/${encodeURIComponent(k)}">${label}${n ? `<span class="tag">${n}</span>` : ""}</a>`;
   const whisperable = v.friends.filter((f) => !v.threads.some((t) => t.id === f.id));
   $("#page").innerHTML = `<div class="row spread"><h1>${G.title} chat</h1><button class="btn" onclick="go('${G.friends}')">${G === SOC.sc2 ? "Bot friends" : "Friends"}${v.incoming.length ? ` <span class="badge red">${v.incoming.length}</span>` : ""}</button></div>
-    <p class="sub">Everyone here is a bot from your ${G.title} ladder. Their one-liners are scripted from their mood and record. The short conversations they have with each other in General are written by an AI model on the ladder service and downloaded when you have internet. ${v.smart ? "Smart replies are on: what you whisper a bot is sent to the KuroLadder service, where a text model writes the bot's reply (switch it off in any whisper thread). What you type in General stays on this PC" : "Smart replies are off: bots answer whispers with written lines, and nothing you type leaves this PC"}${G === SOC.sc2 ? ". Your real friends on the shared ladder don't see this chat" : ""}. Bots sometimes whisper you first about your games.</p>
+    <p class="sub">Everyone here is a bot from your ${G.title} ladder. Their one-liners are scripted from their mood and record. The short conversations they have with each other in General are written by an AI model on the ladder service and downloaded when you have internet. ${v.smart ? "Smart replies are on: what you whisper a bot is sent to the Dawnbreak service, where a text model writes the bot's reply (switch it off in any whisper thread). What you type in General stays on this PC" : "Smart replies are off: bots answer whispers with written lines, and nothing you type leaves this PC"}${G === SOC.sc2 ? ". Your real friends on the shared ladder don't see this chat" : ""}. Bots sometimes whisper you first about your games.</p>
     <div class="chat"><div class="chans">${chan("general", "General")}
       <div class="navh" style="padding-left:12px">Whispers</div>${v.threads.map((t) => chan(t.channel, stateDot(t.state) + esc(t.name), t.unread)).join("") || ""}${whisperable.map((f) => chan("w:" + f.id, stateDot(f.state) + esc(f.name))).join("")}
       ${v.threads.length + whisperable.length ? "" : `<div class="small muted" style="padding:6px 12px">Add a friend to whisper them.</div>`}</div>
-      <div class="cmain"><div class="chead">${title}${G.channel.startsWith("w:") ? `<label class="small muted" style="float:right;cursor:pointer" title="On: your whispers to bots, with the thread's last lines, are sent to the KuroLadder service, where a text model writes the bot's answer. Needs a shared ladder account. Off: the bot answers with written lines, and nothing you type leaves this PC."><input type="checkbox" id="csmart"${v.smart ? " checked" : ""}> Smart replies</label>` : ""}</div><div class="clog" id="clog">${v.messages.map(line).join("") || `<div class="empty">Nothing here yet.</div>`}</div>
+      <div class="cmain"><div class="chead">${title}${G.channel.startsWith("w:") ? `<label class="small muted" style="float:right;cursor:pointer" title="On${S.state?.dev ? " (the default)" : ""}: your whispers to bots, with the thread's last lines, are sent to the Dawnbreak service, where a text model writes the bot's answer. Needs a shared ladder account. Off: the bot answers with written lines, and nothing you type leaves this PC."><input type="checkbox" id="csmart"${v.smart ? " checked" : ""}> Smart replies</label>` : ""}</div><div class="clog" id="clog">${v.messages.map(line).join("") || `<div class="empty">Nothing here yet.</div>`}</div>
       <form class="cform" id="cform"><input type="text" id="cin" maxlength="300" autocomplete="off" placeholder="Say something"><button class="btn red">Send</button></form></div></div>`;
   const log = $("#clog"); log.scrollTop = log.scrollHeight;
   G.last = v.messages.length ? v.messages[v.messages.length - 1].id : 0;
@@ -1212,7 +1227,7 @@ async function pageChat(G, arg) {
   };
   socTimer = setInterval(() => more().catch(() => {}), 2500);
   $("#cform").onsubmit = async (e) => { e.preventDefault(); const t = $("#cin").value.trim(); if (!t) return; $("#cin").value = ""; try { await api(G.api, { what: "say", channel: G.channel, text: t }); await more(); } catch (err) { toast(err.message); } };
-  if ($("#csmart")) $("#csmart").onchange = async (e) => { try { await api(G.api, { what: "smart", text: e.target.checked ? "on" : "off", channel: G.channel }); toast(e.target.checked ? "Smart replies on: your whispers to bots are sent to the KuroLadder service to write their replies." : "Smart replies off: bots answer with written lines, and nothing you type leaves this PC."); } catch (err) { toast(err.message); } };
+  if ($("#csmart")) $("#csmart").onchange = async (e) => { try { await api(G.api, { what: "smart", text: e.target.checked ? "on" : "off", channel: G.channel }); toast(e.target.checked ? "Smart replies on: your whispers to bots are sent to the Dawnbreak service to write their replies." : "Smart replies off: bots answer with written lines, and nothing you type leaves this PC."); } catch (err) { toast(err.message); } };
   $("#cin").focus();
 }
 async function pageBotFriends(G) {

@@ -146,7 +146,7 @@ class FakeWebview:
         self.keep_open, self.win, self.pong = keep_open, None, None
 
     def create_window(self, title, **kw):
-        assert title == "KuroLadder" and kw["background_color"] == desktop.INK
+        assert title == "Dawnbreak" and kw["background_color"] == desktop.INK
         self.win = Window()
         return self.win
 

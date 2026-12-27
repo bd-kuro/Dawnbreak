@@ -1,11 +1,11 @@
 ---
 name: verify-kuroairanked
-description: Launch an isolated KuroAIRanked stack, doctor local and live read-only surfaces, drive mapped user flows, keep proof artifacts, and tear down only the PIDs this run started.
+description: Launch an isolated Dawnbreak stack, doctor local and live read-only surfaces, drive mapped user flows, keep proof artifacts, and tear down only the PIDs this run started.
 ---
 
-# Verify KuroAIRanked
+# Verify Dawnbreak
 
-Use this skill to prove KuroAIRanked user flows against the real app. Drive the local HTML window the engine serves, the local fake-D1 shared ladder, and read-only checks of `https://kuroairanked.pages.dev` and `https://kuroairanked.bd-enryu.workers.dev`.
+Use this skill to prove Dawnbreak user flows against the real app. Drive the local HTML window the engine serves, the local fake-D1 shared ladder, and read-only checks of `https://dawnbreak.pages.dev` and `https://kuroairanked.bd-enryu.workers.dev`.
 
 Do not deploy. Do not write to the live Worker. Do not rotate or set production secrets. Do not point `KL_ONLINE_URL` at the live Worker during a verification run.
 
@@ -71,7 +71,7 @@ Local checks, all against the run in `current`:
 Live read-only checks:
 
 - `GET https://kuroairanked.bd-enryu.workers.dev/health` returns `ok: true` and `behind_minutes` <= 2.
-- `GET https://kuroairanked.pages.dev` contains `KuroAIRanked` and `id="ranks"`.
+- `GET https://dawnbreak.pages.dev` contains `Dawnbreak` and `id="ranks"`.
 
 Doctor writes `doctor.json` in the evidence directory. Exit code 0 means every check passed.
 

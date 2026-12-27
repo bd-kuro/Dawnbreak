@@ -1,5 +1,5 @@
-Kuro's AI Ranked System
-=======================
+Dawnbreak
+=========
 A private StarCraft II ranked ladder against 1,000 bots that play, tilt and type like people.
 
 START

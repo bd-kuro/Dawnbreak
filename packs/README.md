@@ -1,7 +1,7 @@
 # Local bot packs
 
 Optional supporter and custom packs live in this folder. The core ladder does not
-need any pack: if `packs/` is missing or contains no pack folders, KuroAIRanked
+need any pack: if `packs/` is missing or contains no pack folders, Dawnbreak
 starts with KuroBot and the built-in league tiers.
 
 Set `KL_PACKS` to load packs from another directory.

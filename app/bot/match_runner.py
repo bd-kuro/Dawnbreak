@@ -1,5 +1,5 @@
 """
-KuroLadder match runner. Started by the app as its own process for every game:
+Dawnbreak match runner. Started by the app as its own process for every game:
 
     python match_runner.py <config.json>
 
@@ -727,7 +727,7 @@ async def play_human(client, player_id, collector, realtime, bot_ai=None):
             elif time.time() - beat > FREEZE_AFTER:
                 log(f"bot client frozen: no step for {time.time() - beat:.0f}s at game time {collector.last_t:.0f}")
                 try:
-                    await asyncio.wait_for(client.chat_send("KuroLadder: your opponent's game froze. This game will not count; you can leave.", False), timeout=5)
+                    await asyncio.wait_for(client.chat_send("Dawnbreak: your opponent's game froze. This game will not count; you can leave.", False), timeout=5)
                 except Exception:
                     pass
                 return BOT_FROZEN

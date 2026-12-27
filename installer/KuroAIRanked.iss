@@ -1,4 +1,4 @@
-; Kuro's AI Ranked System installer (Inno Setup 6.6 or newer). Build it with build_installer.ps1, which stages the files
+; Dawnbreak installer (Inno Setup 6.6 or newer). Build it with build_installer.ps1, which stages the files
 ; and passes AppVersion and StageDir; see the notes at the top of that script.
 ;
 ; Installs for the current user only (no admin prompt) to %LOCALAPPDATA%\Programs\KuroAIRanked.
@@ -17,7 +17,7 @@
   #error Inno Setup 6.6 or newer is needed (it has the dark wizard: WizardStyle=modern dark).
 #endif
 
-#define AppName "Kuro's AI Ranked System"
+#define AppName "Dawnbreak"
 #define AppSlug "KuroAIRanked"
 #define AppExe "{app}\runtime\pythonw.exe"
 #define AppArgs "-m kuroladder.qt"
@@ -62,6 +62,11 @@ RestartApplications=no
 Name: "desktopicon"; Description: "Put a shortcut on the desktop"; GroupDescription: "Shortcuts:"; Flags: unchecked
 
 [InstallDelete]
+; Remove old shortcuts even if the optional desktop shortcut is now unchecked.
+Type: files; Name: "{autoprograms}\Kuro's AI Ranked System.lnk"
+Type: files; Name: "{autodesktop}\Kuro's AI Ranked System.lnk"
+Type: files; Name: "{autoprograms}\KuroLadder.lnk"
+Type: files; Name: "{autodesktop}\KuroLadder.lnk"
 ; a fresh copy of the code and the Python runtime on every install (no leftovers from older versions or updates)
 Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\runtime"

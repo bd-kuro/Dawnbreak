@@ -1,4 +1,4 @@
-# KuroLadder shared ladder service
+# Dawnbreak shared ladder service
 
 One world for everyone who turns on the shared ladder in the app: 1000 bots play each other in
 real time, players report their games against bots, and everybody sees the same standings.

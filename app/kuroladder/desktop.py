@@ -1,4 +1,4 @@
-"""KuroLadder as a desktop app: the same app, in its own window instead of a browser.
+"""Dawnbreak as a desktop app: the same app, in its own window instead of a browser.
 
     runtime\\pythonw.exe -m kuroladder.desktop            (what the installed app's shortcuts run)
     runtime\\pythonw.exe -m kuroladder.desktop --browser  (browser window, same as KuroLadder.bat)
@@ -32,7 +32,7 @@ from .core import VERSION, app_root, data_dir
 
 APP_ID = "Kuro.KuroLadder"           # same taskbar identity as the browser window and the installer's shortcuts
 MUTEX_NAME = "KuroLadder.Desktop"    # the installer's AppMutex has the same name
-TITLE = "KuroLadder"
+TITLE = brand.NAME
 INK, NIGHT, TEXT, MUTE, RED = "#060508", "#0c0a11", "#ece6f3", "#9a90ab", "#e0193e"     # style.css colours
 HEARTBEAT = 5.0                      # seconds between pings while the window is open
 START_LIMIT = 20 * 60                # a start after days away can take minutes (the ladder catches up)
@@ -57,15 +57,15 @@ def probe_webview(platform=None, importer=importlib.import_module):
     try:
         importer("webview")
     except Exception as e:
-        return False, ("This copy of KuroLadder does not have the parts for its own window (pywebview). "
-                       "Install KuroLadder with its installer to get them. (" + _short(e) + ")")
+        return False, (f"This copy of {TITLE} does not have the parts for its own window (pywebview). "
+                       f"Install {TITLE} with its installer to get them. (" + _short(e) + ")")
     try:
         wf = importer("webview.platforms.winforms")
     except Exception as e:
         return False, "The window could not start .NET on this PC (" + _short(e) + ")."
     if getattr(wf, "renderer", "") != "edgechromium":
         return False, ("Microsoft Edge WebView2 Runtime is not installed (Windows 11 has it built in). "
-                       "Install it from " + WEBVIEW2_URL + " and start KuroLadder again.")
+                       "Install it from " + WEBVIEW2_URL + f" and start {TITLE} again.")
     return True, ""
 
 
@@ -369,14 +369,14 @@ pre{{background:{NIGHT};color:{TEXT};padding:12px 14px;max-width:820px;white-spa
 @keyframes p{{50%{{opacity:.25}}}}</style></head><body><div class="c">{body}</div></body></html>"""
 
 
-SPLASH = page('<div class="dot"></div><h1>KuroLadder</h1><p>Starting. After a few days away the ladder catches up first, '
+SPLASH = page(f'<div class="dot"></div><h1>{TITLE}</h1><p>Starting. After a few days away the ladder catches up first, '
               'which can take a minute.</p>')
 
 
 def error_page(why):
     import html
-    return page('<h1>KuroLadder could not start</h1><pre>' + html.escape(why) + '</pre><p>Close this window and start '
-                'KuroLadder again. If it keeps happening, run "KuroLadder (show errors).bat" in the KuroLadder folder '
+    return page(f'<h1>{TITLE} could not start</h1><pre>' + html.escape(why) + '</pre><p>Close this window and start '
+                f'{TITLE} again. If it keeps happening, run "KuroLadder (show errors).bat" in the app folder '
                 'and send what it prints.</p>')
 
 
@@ -481,7 +481,7 @@ def run_browser(reason, instance):
     if reason:
         log("browser window instead:", reason)
         if should_tell(reason, os.path.join(data_dir(), "desktop_fallback.txt")):
-            message_box("KuroLadder opens in a browser window this time instead of its own window.\n\n" + reason +
+            message_box(f"{TITLE} opens in a browser window this time instead of its own window.\n\n" + reason +
                         "\n\nEverything else works the same.")
     from .server import main as server_main
     return server_main(open_window=True)
@@ -503,7 +503,7 @@ def main(argv=None):
             log("already open; bringing it to the front:", focus_existing())
             return 0
     mode, reason = choose_mode(argv, os.environ, probe_webview)
-    log(f"start KuroLadder {VERSION} python {sys.version.split()[0]} root {app_root()} mode {mode}")
+    log(f"start {TITLE} {VERSION} python {sys.version.split()[0]} root {app_root()} mode {mode}")
     if mode == "browser":
         return run_browser(reason, instance)
     try:
