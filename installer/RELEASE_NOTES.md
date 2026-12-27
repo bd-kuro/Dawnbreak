@@ -1,4 +1,4 @@
-**New here?** Download `KuroAIRanked-Setup-2.0.3.exe` below and run it. It installs for your Windows user only, with no admin prompt. If Windows says "Windows protected your PC", click **More info**, then **Run anyway** (the app is not code-signed).
+**New here?** Download `Dawnbreak-Setup-2.0.3.exe` below and run it. It installs for your Windows user only, with no admin prompt. If Windows says "Windows protected your PC", click **More info**, then **Run anyway** (the app is not code-signed).
 
 **Already have the app?** Press **Update now** inside it, then close the app and open it again. Your ladder, friends and settings stay.
 

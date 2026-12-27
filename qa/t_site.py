@@ -127,6 +127,9 @@ with sync_playwright() as pw:
         pg.on("pageerror", lambda e: bad.append(str(e)))
         pg.on("response", lambda r: bad.append("%s %s" % (r.status, r.url)) if r.status >= 400 else None)
         pg.goto(URL, wait_until="load")
+        tournaments = pg.inner_text("#tournaments")
+        for name in ("Dawnbreak World Cup", "The Dawnbreak Cup"):
+            ok(name in tournaments, "%d: missing %s in the tournaments section" % (w, name))
         ok(pg.evaluate("document.documentElement.scrollWidth") <= w, "%d: the page scrolls sideways" % w)
         small = w < 1056
         ok(pg.locator(".menu-btn").is_visible() == small, "%d: menu button shown on the wrong sizes" % w)

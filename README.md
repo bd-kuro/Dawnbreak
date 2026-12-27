@@ -137,7 +137,7 @@ Website (needs Playwright and its Chromium):
 python3 qa/t_site.py
 ```
 
-Prints `site: all checks passed`. It checks the league numbers on the page against `core.py` and `kurobot.py`, every link and file, and the menu and rank picker at seven screen widths.
+Prints `site: all checks passed`. It checks league numbers against `core.py` and `kurobot.py` and verifies local links and files. At seven screen widths it checks the tournament names, menu and rank picker.
 
 There is no separate benchmark binary in this repository. Bot strength work lives in `app/bot/tests/` and `app/bot/tools/`.
 
